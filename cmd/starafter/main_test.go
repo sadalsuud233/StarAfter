@@ -20,6 +20,19 @@ func TestDemo(t *testing.T) {
 		}
 	}
 }
+func TestForkDemo(t *testing.T) {
+	t.Setenv("STARAFTER_LANG", "zh")
+	for reply, want := range map[string]string{"f\n": "已为 example/hello", "u\n": "已为 original/hello", "yes\n": "", "m\n": "", "\n": ""} {
+		var b bytes.Buffer
+		if err := run(t.Context(), []string{"demo", "--fork", "--moved"}, strings.NewReader(reply), &b); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), "previous/hello → example/hello") || !strings.Contains(b.String(), want) || (want == "" && strings.Contains(b.String(), "已为")) {
+			t.Error(b.String())
+		}
+	}
+}
+
 func TestNoImplicitWrite(t *testing.T) {
 	t.Setenv("WSL_DISTRO_NAME", "")
 	var b bytes.Buffer

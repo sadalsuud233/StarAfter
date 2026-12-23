@@ -20,14 +20,28 @@ type accountState struct {
 	Pending map[string]pending `json:"pending,omitempty"`
 }
 type pending struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Expires int64  `json:"expires"`
+	ID       int64      `json:"id"`
+	Name     string     `json:"name"`
+	Expires  int64      `json:"expires"`
+	Original *Reference `json:"original,omitempty"`
+}
+
+func (p pending) matches(id int64) bool {
+	return p.ID == id || (p.Original != nil && p.Original.ID == id)
+}
+
+func (s *accountState) waiting(id int64) bool {
+	for _, p := range s.Pending {
+		if p.matches(id) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *accountState) forget(id int64) {
 	for k, p := range s.Pending {
-		if p.ID == id {
+		if p.matches(id) {
 			delete(s.Pending, k)
 		}
 	}

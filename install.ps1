@@ -7,7 +7,7 @@ param(
     [switch] $FromSource,
     [string] $Repository,
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$')]
-    [string] $Version = 'v0.1.1'
+    [string] $Version = 'v0.1.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot

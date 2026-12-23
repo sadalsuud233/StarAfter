@@ -17,15 +17,17 @@ var ErrRepo = errors.New("expected a github.com repository URL or owner/repo")
 // Full web links may refer to a file, release or subdirectory in the repo.
 func Slug(input string) (string, error) {
 	input = strings.TrimSpace(input)
-	if strings.HasPrefix(input, "git@github.com:") {
-		input = strings.TrimPrefix(input, "git@github.com:")
-	}
-	if strings.HasPrefix(input, "github.com/") {
+	if prefix, path, ok := strings.Cut(input, ":"); ok && strings.EqualFold(prefix, "git@github.com") {
+		if strings.ContainsAny(path, ":?#") {
+			return "", ErrRepo
+		}
+		input = path
+	} else if host, _, ok := strings.Cut(input, "/"); ok && githubHost(host) {
 		input = "https://" + input
 	}
 	if strings.Contains(input, "://") {
 		u, err := url.Parse(input)
-		if err != nil || !strings.EqualFold(u.Host, "github.com") || u.RawPath != "" {
+		if err != nil || !githubHost(u.Host) {
 			return "", ErrRepo
 		}
 		switch u.Scheme {
@@ -40,11 +42,13 @@ func Slug(input string) (string, error) {
 		default:
 			return "", ErrRepo
 		}
-		input = strings.TrimPrefix(u.Path, "/")
+		// Validate the ASCII owner and repo before decoding. Escapes in file
+		// names after a recognized route (including Unicode) don't change them.
+		input = strings.TrimPrefix(u.EscapedPath(), "/")
 		p := strings.SplitN(input, "/", 4)
 		if len(p) > 2 {
 			switch p[2] {
-			case "tree", "blob", "releases", "archive", "commit", "issues", "pull", "wiki", "actions", "discussions", "tags":
+			case "tree", "blob", "releases", "archive", "commit", "commits", "issues", "pull", "pulls", "wiki", "actions", "discussions", "tags":
 			case "":
 				if len(p) > 3 {
 					return "", ErrRepo
@@ -61,4 +65,13 @@ func Slug(input string) (string, error) {
 		return "", ErrRepo
 	}
 	return owner + "/" + repo, nil
+}
+
+func githubHost(host string) bool {
+	return strings.EqualFold(host, "github.com") || strings.EqualFold(host, "www.github.com")
+}
+
+func officialURL(s string) bool {
+	u, err := url.Parse(strings.TrimSpace(s))
+	return err == nil && u.Scheme == "https" && githubHost(u.Host) && u.User == nil
 }

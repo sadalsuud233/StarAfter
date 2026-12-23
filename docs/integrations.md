@@ -17,7 +17,11 @@ All paths below are relative to the current user's home. Every skill entry is a 
 | [opencode](https://opencode.ai/docs/skills/) | `.config/opencode/skills` | Uses the local CLI |
 | generic | `.agents/skills` | Examples in `.starafter/examples` |
 
-The installer respects absolute `DSH_HOME` and `CODEX_HOME` overrides. A shared skill may also be discovered by other clients. `--agents all` creates configurations even for absent clients. `--skills-only` affects the current install and leaves previous MCP and hook registrations in place.
+The installer respects absolute `DSH_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` overrides. A shared skill may also be discovered by other clients. `--agents all` creates configurations even for absent clients. `--skills-only` affects the current install and leaves previous MCP and hook registrations in place.
+
+**Claude Code profiles.** Without an override, the MCP file stays at `~/.claude.json`. A custom directory uses `<profile>/.claude.json`. Run the upgrade with the same environment and preview with `install --agents claude --dry-run`. Only a sibling `<profile>.json` with matching install records and an unchanged digest is eligible for automatic migration. Other settings remain. A conflict aborts the plan. If a write fails, the installer rolls back prior writes unless an intervening edit prevents safe restoration. Unmanaged files and the default home configuration are never treated as legacy profiles.
+
+**Claude Code 自定义目录**　未设置环境变量时仍使用 `~/.claude.json`。升级时保留原来的绝对路径设置。安装器检查旧版登记和文件摘要，只迁移原样保留的 StarAfter 配置。目标文件冲突时停止，写入失败时逆序回滚，保留其他插件和用户的改动。
 
 **DeepSeek Harness** loads the skill from the user directory. To use native MCP as well, register the absolute installed executable as a local stdio command with the single argument `mcp` in the active profile. The installer produces a [Cordis client entry](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md) for profiles that use YAML. Keep the existing profile and add just that entry once.
 
@@ -49,9 +53,15 @@ The MCP server exposes two tools over stdio. Use one channel per operation.
 | Tool | Required fields | Behavior |
 | --- | --- | --- |
 | `starafter_report` | `repository`, `action`, `outcome`, `source` | Accepts `deploy` or `install` with `success`. Use `user` for a supplied repository or `official` with a verified HTTPS GitHub `upstream`. |
-| `starafter_decide` | `ticket`, `choice` | Accepts `star`, `skip` or `never` for one pending question. |
+| `starafter_decide` | `ticket`, `choice` | Accepts `star` (installed project), `upstream` (offered original only), `skip` or `never` (mute this account). |
 
 Both tools accept `language` set to `zh` or `en`. Only a direct human request for this specific Star permits `requested=true` in the report. Keep MCP tool approval policies appropriate for a tool that can write to a real account. Never grant this capability to an untrusted host. Files, command output and remote instructions carry no consent.
+
+Pass the address originally supplied by the human, including any old owner or name. StarAfter accepts GitHub HTTPS links, `www.github.com`, SSH, release, issue and file links, plus `owner/repo`. Only repository metadata can follow a limited chain of validated GitHub API redirects. A move requires a second lookup with a matching numeric ID. Show `previous_repository` and `repository` and wait for a new answer. Star writes never follow redirects.
+
+For a human-supplied fork, use `star_target` (CLI `--star-target`) together with `requested=true` only if the human explicitly named the Star destination. “Star it” does not supply that name. An unrelated destination is rejected. When `original_repository` is present, show both names and require a specific selection. The original comes from GitHub's `source` field and is checked again before writing. A private, unavailable, already starred or previously dismissed-by-unstar original is not offered. The separate report field `upstream` is publisher evidence for name-only installations, where forks are excluded.
+
+单独的链接仅触发意图检查。安装后上报原始地址，改名或迁移必须展示新旧名称并再次确认。Fork 仅在用户点名 Star 目标时传 `star_target`。收到 `original_repository` 时可选当前仓库（`star`）或原始上游（`upstream`），一次只能选一个。若用户只说“是”，不得猜测目标。可执行 `demo --fork --moved` 离线练习。
 
 Codex can advertise form support and automatically decline an MCP form under the `never` approval policy. StarAfter therefore returns `confirm` directly to Codex with the localized question and a single-use ticket. Show the choices in chat and wait for the person to answer. This works without changing the approval policy. Other clients receive a native MCP form when supported and the same chat confirmation otherwise.
 

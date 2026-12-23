@@ -4,9 +4,9 @@
 
 Use these steps only when the person has asked to install StarAfter itself. Installing this tool never grants consent to star any repository, including this one.
 
-**v0.1.1 supports Windows, Linux and WSL downloads.** macOS binaries are on hold pending native tests. On a Mac, tell the user about this limitation before proceeding with any source build.
+**v0.1.2 supports Windows, Linux and WSL downloads.** macOS binaries are on hold pending native tests. On a Mac, tell the user about this limitation before proceeding with any source build.
 
-The [v0.1.1 release](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) offers single binaries and a [complete ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip). Verify the selected download against the release's [SHA256SUMS](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/SHA256SUMS) before running it. The scripts in a source ZIP default to `sadalsuud233/StarAfter` for downloads.
+The [v0.1.2 release](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) offers single binaries and a [complete ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip). Verify the selected download against the release's [SHA256SUMS](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/SHA256SUMS) before running it. The scripts in a source ZIP default to `sadalsuud233/StarAfter` for downloads.
 
 1. Use the repository the user supplied. Work from a trusted checkout or extracted bundle. Operate under the current OS user. Keep the person's other projects and existing settings intact.
 2. Select the matching release executable in `dist/`. If using a downloaded executable, compare its SHA-256 with the exact filename in the same release's `SHA256SUMS`. An alternative from a checkout with Go 1.26+ is `go run ./cmd/starafter`. The bundled scripts select the platform, verify a release download or build locally.
@@ -19,9 +19,9 @@ The [v0.1.1 release](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1
 
 只有用户要求安装 StarAfter 本身时才执行以下步骤。安装插件不代表同意给任何仓库点 Star。
 
-**v0.1.1 提供 Windows、Linux 和 WSL 下载。** macOS 等待实机测试，暂缓发布。在 Mac 上从源码构建前，请先向用户说明这一限制。
+**v0.1.2 提供 Windows、Linux 和 WSL 下载。** macOS 等待实机测试，暂缓发布。在 Mac 上从源码构建前，请先向用户说明这一限制。
 
-可从 [v0.1.1 发布页](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) 下载单个程序或[完整 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip)。运行前用发布页的 [SHA256SUMS](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/SHA256SUMS) 核对下载文件。源码 ZIP 中的脚本默认从 `sadalsuud233/StarAfter` 下载程序。
+可从 [v0.1.2 发布页](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) 下载单个程序或[完整 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip)。运行前用发布页的 [SHA256SUMS](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/SHA256SUMS) 核对下载文件。源码 ZIP 中的脚本默认从 `sadalsuud233/StarAfter` 下载程序。
 
 1. 使用用户给出的仓库，在可信的本地副本或已解压的完整包中操作。使用当前系统用户权限。
 2. 在 `dist/` 中选择对应系统与架构的程序。从发布页单独下载时，先用同版本的 `SHA256SUMS` 验证文件。已安装 Go 1.26 及以上版本的源码环境也可以使用 `go run ./cmd/starafter`。

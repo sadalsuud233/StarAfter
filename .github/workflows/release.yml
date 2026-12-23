@@ -12,21 +12,20 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - run: go run ./tools/release -check -version "$GITHUB_REF_NAME"
       - run: go test -race ./...
       - name: Build and checksum
         env:
           STARAFTER_CLIENT_ID: ${{ vars.STARAFTER_CLIENT_ID }}
         run: go run ./tools/release -version "$GITHUB_REF_NAME"
-      - name: Package the tagged source and matching executables
+      - name: Verify Windows and Linux assets
         shell: bash
         run: |
           bundle="StarAfter-${GITHUB_REF_NAME}-full.zip"
-          git archive --format=tar --prefix=StarAfter/ "$GITHUB_SHA" | tar -xf - -C "$RUNNER_TEMP"
-          cp -R dist "$RUNNER_TEMP/StarAfter/dist"
-          (cd "$RUNNER_TEMP/StarAfter/dist" && sha256sum -c SHA256SUMS)
-          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/$bundle" StarAfter)
-          (cd dist && sha256sum "$bundle" >> SHA256SUMS && sha256sum -c SHA256SUMS)
+          (cd dist && sha256sum -c SHA256SUMS)
+          unzip -q "dist/$bundle" -d "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/StarAfter/dist" && sha256sum -c SHA256SUMS && test "$(ls -1 | wc -l)" -eq 5)
       - name: Create a draft for manual review
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes dist/starafter-* dist/StarAfter-*-full.zip dist/SHA256SUMS LICENSE THIRD_PARTY_NOTICES.txt
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes dist/starafter-windows-{amd64,arm64}.exe dist/starafter-linux-{amd64,arm64} "dist/StarAfter-$GITHUB_REF_NAME-full.zip" dist/SHA256SUMS LICENSE THIRD_PARTY_NOTICES.txt

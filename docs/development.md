@@ -35,14 +35,18 @@ To check a real host safely, use a disposable OS user or a private test home. Se
 
 ## Build a distribution
 
+The root [VERSION](../VERSION) is the only version source. Set it to a plain three-part version, then run `go generate .` to synchronize the install script defaults and pinned documentation links. The CLI embeds that same file. Review the diff and add new source files to Git before packaging. The release tool uses the Git index for the list of files and reads their current contents.
+
 ```sh
-go run ./tools/release -version v0.1.1
+go generate .
+go run ./tools/release -check
+go run ./tools/release -version v0.1.2
 ```
 
-Six executables and `SHA256SUMS` appear in `dist/`. Set `STARAFTER_CLIENT_ID` before building to embed a public client ID if you maintain a GitHub App. The device flow needs no client secret. Avoid putting any secret in build flags. An unconfigured build can use `gh` or the user's client ID at login.
+The version flag is an optional assertion. A mismatch between the tag, version file, scripts or links stops packaging. The build creates four executables, source and full ZIPs, and `SHA256SUMS` in `dist/`. Only Windows and Linux x64 and ARM64 builds are included. WSL uses Linux. The full ZIP contains its own manifest for the four executables. The external manifest also covers the full ZIP. Both use a fixed set of assets, so old files in the output directory are excluded.
 
-The CI workflow runs unit tests and installation previews on Linux and Windows. During the macOS release pause, use **Build and test → Run workflow** with the macOS option enabled to test on an Intel Mac and cross-compile for Apple silicon. A matching Git tag creates a draft for manual review. Bump the version string and script defaults together before tagging.
+Set `STARAFTER_CLIENT_ID` before building to embed a public client ID if you maintain a GitHub App. Never embed a client secret. The default build supports `gh` and supplying a client ID at login.
 
-The project uses the [MIT license](../LICENSE). Review the [third-party notices](../THIRD_PARTY_NOTICES.txt) before publishing. The draft includes all build targets. For v0.1.1, publish only the four Windows and Linux binaries. Exclude both Darwin files from individual downloads and the ZIP. The internal checksum file covers the four programs. The external file also covers the ZIP. For a fork, set `STARAFTER_REPO` or pass `-Repository` to download from your own releases.
+CI tests Linux and Windows. Use **Build and test → Run workflow** with macOS selected for optional Intel Mac tests and an Apple silicon cross-build. A version tag triggers a draft for review. Check the [MIT license](../LICENSE), [third-party notices](../THIRD_PARTY_NOTICES.txt) and manifests before publishing.
 
-本项目采用 [MIT 许可证](../LICENSE)。推送版本标签后会生成包含所有构建目标的草稿。v0.1.1 暂缓发布 macOS 程序，发布前从单独下载项和 ZIP 内移除两个 Darwin 文件，重新生成校验清单。ZIP 内覆盖四个程序，发布页额外覆盖 ZIP 本身。可在 GitHub Actions 手动运行 Build and test，勾选 macOS 选项恢复实机验证。
+只改根目录的 `VERSION`，然后运行 `go generate .` 同步脚本和文档。程序直接嵌入版本文件。将新源码加入 Git 后再打包。CI 会检查版本，标签不一致时停止。打包只包含本次构建的 Windows 和 Linux 共四个程序，WSL 复用 Linux 版。ZIP 内校验四个程序，外部清单还校验完整 ZIP。macOS 保留手动测试入口，暂不发布。

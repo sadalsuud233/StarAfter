@@ -16,7 +16,12 @@ asset="starafter-$os-$arch"
 bin="$root/dist/$asset"
 sums="$root/dist/SHA256SUMS"
 repo=${STARAFTER_REPO:-}
-version=${STARAFTER_VERSION:-v0.1.1}
+version=${STARAFTER_VERSION:-v0.1.2}
+if [ "$os" = darwin ] && [ -z "$repo" ] && [ ! -f "$bin" ] && [ "${STARAFTER_FROM_SOURCE:-}" != 1 ]; then
+    echo 'macOS downloads are paused. To build from a checkout with Go, run STARAFTER_FROM_SOURCE=1 sh ./install.sh.' >&2
+    echo 'macOS 暂缓发布。已安装 Go 时可在源码目录显式选择本地编译。' >&2
+    exit 1
+fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/starafter.XXXXXXXX")
 trap 'rm -f "$work/$asset" "$work/SHA256SUMS"; rmdir "$work"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -39,7 +44,7 @@ else
         curl --proto '=https' --proto-redir '=https' -fsSL "$base/SHA256SUMS" -o "$sums"
         curl --proto '=https' --proto-redir '=https' -fsSL "$base/$asset" -o "$bin"
     fi
-    expected=$(awk -v name="$asset" '$2 == name {print $1}' "$sums")
+    expected=$(awk -v name="$asset" '{sub(/\r$/, "")} $2 == name {print $1}' "$sums")
     if command -v sha256sum >/dev/null 2>&1; then
         actual=$(sha256sum "$bin" | awk '{print $1}')
     else

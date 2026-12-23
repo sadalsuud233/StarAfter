@@ -45,11 +45,15 @@ func targets(home string) []target {
 	cx := root("CODEX_HOME", ".codex")
 	ag := join(".gemini/config")
 	cc := root("CLAUDE_CONFIG_DIR", ".claude")
+	ccMCP := join(".claude.json")
+	if filepath.IsAbs(os.Getenv("CLAUDE_CONFIG_DIR")) {
+		ccMCP = filepath.Join(cc, ".claude.json")
+	}
 	return []target{
 		{"dsh", ds, "dsh", filepath.Join(ds, "skills"), nil},
 		{"antigravity", ag, "agy", filepath.Join(ag, "skills"), []registration{{filepath.Join(ag, "hooks.json"), "antigravity"}, {filepath.Join(ag, "mcp_config.json"), "mcp"}}},
 		{"codex", cx, "codex", join(".agents/skills"), []registration{{filepath.Join(cx, "hooks.json"), "codex"}, {filepath.Join(cx, "config.toml"), "toml"}}},
-		{"claude", cc, "claude", filepath.Join(cc, "skills"), []registration{{filepath.Join(cc, "settings.json"), "prompt"}, {cc + ".json", "mcp"}}},
+		{"claude", cc, "claude", filepath.Join(cc, "skills"), []registration{{filepath.Join(cc, "settings.json"), "prompt"}, {ccMCP, "mcp"}}},
 		{"gemini", join(".gemini/settings.json"), "gemini", join(".gemini/skills"), []registration{{join(".gemini/settings.json"), "gemini"}}},
 		{"cursor", join(".cursor"), "cursor", join(".cursor/skills"), []registration{{join(".cursor/mcp.json"), "mcp"}}},
 		{"opencode", join(".config/opencode"), "opencode", join(".config/opencode/skills"), nil},
@@ -171,6 +175,13 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 	}
 	sort.Strings(paths)
 	var changes []change
+	var legacy *change
+	if !o.Remove && !o.SkillsOnly {
+		legacy, err = legacyClaude(o.Home, exe, routes, m.Files)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var retained = map[string]record{}
 	for _, path := range paths {
 		kind := routes[path]
@@ -219,7 +230,11 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 				case "example":
 					next, err = editJSON(nil, "mcp", exe, false, false)
 				case "rules":
-					next = []byte(strings.ReplaceAll(skill[strings.Index(skill, "# StarAfter"):], "{{BINARY}}", "`"+exe+"`"))
+					start := strings.Index(skill, "# StarAfter")
+					if start < 0 {
+						return nil, errors.New("missing StarAfter heading in embedded skill")
+					}
+					next = []byte(strings.ReplaceAll(skill[start:], "{{BINARY}}", "`"+exe+"`"))
 				case "dsh":
 					next = fmt.Appendf(nil, "- id: starafter\n  name: '@deepseek-ai/dsh-mcp-client'\n  config:\n    serverName: starafter\n    transport: stdio\n    command: %q\n    args: ['mcp']\n", exe)
 				}
@@ -245,6 +260,14 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 		}
 		if !local.Same(before, next) {
 			changes = append(changes, change{path, before, next, mode})
+		}
+	}
+	// Install the new registration before removing the old one. Both changes
+	// and the manifest share the normal compare-before-write rollback plan.
+	if legacy != nil {
+		delete(m.Files, legacy.path)
+		if legacy.before != nil {
+			changes = append(changes, *legacy)
 		}
 	}
 	var updated []byte
@@ -304,15 +327,8 @@ func (o Options) Run(ctx context.Context, log io.Writer) error {
 			fmt.Fprintln(log, o.Lang.Text("Preview only. No files changed.", "仅预览，未修改文件。"))
 			return nil
 		}
-		for i, c := range changes {
-			if err := apply(c); err != nil {
-				for j := i - 1; j >= 0; j-- {
-					undo := changes[j]
-					undo.before, undo.after = undo.after, undo.before
-					err = errors.Join(err, apply(undo))
-				}
-				return err
-			}
+		if err := applyAll(changes); err != nil {
+			return err
 		}
 		fmt.Fprintln(log, o.Lang.Text("Done. Restart your agents and review any trust prompts.", "完成。请重启 Agent 并检查信任提示。"))
 		return nil
@@ -321,4 +337,18 @@ func (o Options) Run(ctx context.Context, log io.Writer) error {
 		return run()
 	}
 	return local.Locked(ctx, filepath.Join(o.Home, ".starafter", "install.lock"), run)
+}
+
+func applyAll(changes []change) error {
+	for i, c := range changes {
+		if err := apply(c); err != nil {
+			for j := i - 1; j >= 0; j-- {
+				undo := changes[j]
+				undo.before, undo.after = undo.after, undo.before
+				err = errors.Join(err, apply(undo))
+			}
+			return err
+		}
+	}
+	return nil
 }

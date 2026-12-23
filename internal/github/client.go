@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,6 +85,10 @@ func authenticate(ctx context.Context, h *http.Client, token string) (*session, 
 	return s, nil
 }
 func (s *session) do(ctx context.Context, method, path string, out any) (int, error) {
+	return s.request(ctx, method, path, out, nil)
+}
+
+func (s *session) request(ctx context.Context, method, path string, out any, location *string) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, method, api+path, nil)
 	if err != nil {
 		return 0, err
@@ -91,11 +97,17 @@ func (s *session) do(ctx context.Context, method, path string, out any) (int, er
 	req.Header.Set("User-Agent", "StarAfter")
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	res, err := s.http.Do(req)
+	// Never let net/http forward a credential or a Star write on a redirect.
+	h := *s.http
+	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := h.Do(req)
 	if err != nil {
 		return 0, errors.New("GitHub connection failed")
 	}
 	defer res.Body.Close()
+	if location != nil {
+		*location = res.Header.Get("Location")
+	}
 	if res.StatusCode == http.StatusUnauthorized {
 		return 0, core.ErrLogin
 	}
@@ -105,19 +117,84 @@ func (s *session) do(ctx context.Context, method, path string, out any) (int, er
 	return res.StatusCode, err
 }
 
+// Only follow GitHub repository metadata redirects. Reconstruct the API
+// path after validation, never use Location as the next request URL.
+func repoLocation(raw string) (string, int64, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+		u.Opaque != "" || strings.ContainsAny(raw, "%#\\") {
+		return "", 0, false
+	}
+	if !(u.Scheme == "https" && strings.EqualFold(u.Host, "api.github.com")) &&
+		!(u.Scheme == "" && u.Host == "" && strings.HasPrefix(raw, "/")) {
+		return "", 0, false
+	}
+	if v, ok := strings.CutPrefix(u.Path, "/repositories/"); ok {
+		id, err := strconv.ParseInt(v, 10, 64)
+		return u.Path, id, err == nil && id > 0 && strconv.FormatInt(id, 10) == v
+	}
+	if v, ok := strings.CutPrefix(u.Path, "/repos/"); ok {
+		name, err := core.Slug(v)
+		return u.Path, 0, err == nil && name == v
+	}
+	return "", 0, false
+}
+
 func (s *session) Repo(ctx context.Context, slug string) (core.Repository, error) {
-	var r core.Repository
-	code, err := s.do(ctx, http.MethodGet, "/repos/"+slug, &r)
-	if err != nil {
-		return r, err
+	var empty core.Repository
+	if name, err := core.Slug(slug); err != nil || name != slug {
+		return empty, core.ErrUnavailable
 	}
-	switch code {
-	case 200:
-		return r, nil
-	case 301, 302, 307, 308, 404, 410:
-		return r, core.ErrUnavailable
+	path := "/repos/" + slug
+	visited := map[string]bool{}
+	var pinned int64
+	for hop := 0; hop <= 3 && !visited[path]; hop++ {
+		visited[path] = true
+		var r core.Repository
+		var location string
+		code, err := s.request(ctx, http.MethodGet, path, &r, &location)
+		if err != nil {
+			return empty, err
+		}
+		switch code {
+		case 301, 302, 307, 308:
+			next, id, ok := repoLocation(location)
+			if !ok || (id != 0 && pinned != 0 && id != pinned) {
+				return empty, core.ErrUnavailable
+			}
+			if id != 0 {
+				pinned = id
+			}
+			path = next
+		case 200:
+			name, err := core.Slug(r.Name)
+			if err != nil || name != r.Name || r.ID <= 0 || (pinned != 0 && r.ID != pinned) ||
+				(strings.HasPrefix(path, "/repos/") && !strings.EqualFold(path, "/repos/"+name)) {
+				return empty, core.ErrUnavailable
+			}
+			if hop == 0 {
+				return r, nil
+			}
+			if r.Private || r.Visibility != "public" || strings.EqualFold(name, slug) {
+				return empty, core.ErrUnavailable
+			}
+			var canonical core.Repository
+			status, err := s.do(ctx, http.MethodGet, "/repos/"+name, &canonical)
+			if err != nil {
+				return empty, err
+			}
+			if status != 200 || canonical.ID != r.ID || canonical.Name != name || canonical.Private || canonical.Visibility != "public" {
+				return empty, core.ErrUnavailable
+			}
+			canonical.MovedFrom = slug
+			return canonical, nil
+		case 404, 410:
+			return empty, core.ErrUnavailable
+		default:
+			return empty, fmt.Errorf("repository lookup HTTP %d", code)
+		}
 	}
-	return r, fmt.Errorf("repository lookup HTTP %d", code)
+	return empty, core.ErrUnavailable
 }
 func (s *session) HasStar(ctx context.Context, slug string) (bool, error) {
 	code, err := s.do(ctx, http.MethodGet, "/user/starred/"+slug, nil)

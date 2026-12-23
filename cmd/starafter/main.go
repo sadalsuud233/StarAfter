@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"starafter"
 	"starafter/internal/agents"
 	"starafter/internal/bridge"
 	"starafter/internal/core"
@@ -22,7 +23,7 @@ import (
 	"starafter/internal/local"
 )
 
-var version = "0.1.1"
+var version = starafter.Version()
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -60,7 +61,12 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	case "hook":
 		return bridge.Hook(in, out)
 	case "demo":
-		return demo(ctx, in, out, lang)
+		fork := flags.Bool("fork", false, lang.Text("show a fork and its original", "演示 Fork 和上游选择"))
+		moved := flags.Bool("moved", false, lang.Text("show a repository move", "演示仓库迁移"))
+		if err := parse(); err != nil {
+			return err
+		}
+		return demo(ctx, in, out, lang, *fork, *moved)
 	case "login":
 		id := flags.String("client-id", "", lang.Text("GitHub device-flow app client ID", "GitHub 设备流应用客户端 ID"))
 		manual := flags.Bool("no-open", false, lang.Text("show the link without opening a browser", "仅显示链接"))
@@ -108,10 +114,14 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	case "status", "reminders":
 		var enabled *bool
 		if cmd == "reminders" {
-			if len(args) != 1 || (args[0] != "on" && args[0] != "off") {
+			flags.Usage = func() { fmt.Fprintln(out, "starafter reminders on|off") }
+			if err := flags.Parse(args); err != nil {
+				return err
+			}
+			if flags.NArg() != 1 || (flags.Arg(0) != "on" && flags.Arg(0) != "off") {
 				return errors.New("starafter reminders on|off")
 			}
-			on := args[0] == "on"
+			on := flags.Arg(0) == "on"
 			enabled = &on
 		} else if err := parse(); err != nil {
 			return err
@@ -138,6 +148,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		flags.StringVar(&r.Upstream, "upstream", "", lang.Text("verified official GitHub URL", "已核实的官方 GitHub 地址"))
 		flags.StringVar(&r.Language, "language", "", "zh | en")
 		flags.BoolVar(&r.Requested, "requested", false, lang.Text("human explicitly requested a Star for this project", "用户明确要求给这个项目点 Star"))
+		flags.StringVar(&r.StarTarget, "star-target", "", lang.Text("exact Star destination named by the human (requires --requested)", "用户明确点名的 Star 目标，需搭配 --requested"))
 		interactive := flags.Bool("interactive", false, lang.Text("ask in this terminal", "在当前终端确认"))
 		if err := parse(); err != nil {
 			return err
@@ -153,13 +164,13 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	case "decide":
 		var a core.Answer
 		flags.StringVar(&a.Ticket, "ticket", "", lang.Text("pending ticket", "待确认的请求编号"))
-		flags.StringVar(&a.Choice, "choice", "", "star | skip | never")
+		flags.StringVar(&a.Choice, "choice", "", "star | upstream | skip | never")
 		flags.StringVar(&a.Language, "language", "", "zh | en")
 		if err := parse(); err != nil {
 			return err
 		}
 		if a.Ticket == "" || a.Choice == "" {
-			return errors.New("starafter decide --ticket ID --choice star|skip|never")
+			return errors.New("starafter decide --ticket ID --choice star|upstream|skip|never")
 		}
 		return json.NewEncoder(out).Encode(s.Decide(ctx, a))
 	default:
@@ -170,12 +181,26 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 func prompt(ctx context.Context, s core.Service, r core.Result, lang local.Lang, in io.Reader, out io.Writer) error {
 	if r.Status == "confirm" {
 		fmt.Fprintln(out, r.Message)
-		fmt.Fprint(out, lang.Text("[y] Star   [Enter] Skip   [m] Never ask on this account  > ", "[y] 点亮 Star   [回车] 跳过   [m] 此账号不再提醒  > "))
+		if r.Original != "" {
+			fmt.Fprint(out, lang.Text("[f] Installed fork   [u] Original   [Enter] Skip   [m] Never ask on this account  > ", "[f] 当前仓库   [u] 上游原始仓库   [回车] 跳过   [m] 此账号不再提醒  > "))
+		} else {
+			fmt.Fprint(out, lang.Text("[y] Star   [Enter] Skip   [m] Never ask on this account  > ", "[y] 点亮 Star   [回车] 跳过   [m] 此账号不再提醒  > "))
+		}
 		text, _ := bufio.NewReader(in).ReadString('\n')
 		choice := "skip"
 		switch strings.ToLower(strings.TrimSpace(text)) {
 		case "y", "yes", "star", "是":
-			choice = "star"
+			if r.Original == "" {
+				choice = "star"
+			}
+		case "f", "fork", "当前仓库":
+			if r.Original != "" {
+				choice = "star"
+			}
+		case "u", "upstream", "上游":
+			if r.Original != "" {
+				choice = "upstream"
+			}
 		case "m", "never":
 			choice = "never"
 		}
@@ -195,7 +220,7 @@ const helpEN = `Offer a GitHub Star after a successful deployment or installatio
   logout                  Remove the StarAfter credential only
   status                  Show the active user and reminder preference
   reminders on|off        Change reminders for this GitHub account
-  demo                    Try an offline confirmation with a mock account
+  demo [--fork] [--moved] Try a confirmation offline with a mock account
   report --help           Report one deployment or installation
   decide --help           Reply to a pending question
   mcp                     Start the stdio MCP server
@@ -210,7 +235,7 @@ const helpZH = `部署或安装成功后，邀请用户给 GitHub 项目点亮 S
   logout                  仅移除 StarAfter 保存的凭据
   status                  显示 GitHub 账号和提醒状态
   reminders on|off        开启或关闭当前账号的提醒
-  demo                    使用模拟账号离线体验确认流程
+  demo [--fork] [--moved] 使用模拟账号离线体验确认流程
   report --help           报告一次部署或安装结果
   decide --help           回复待确认的问题
   mcp                     启动标准输入输出 MCP 服务

@@ -2,7 +2,7 @@
 
 *Deploy with AI. Give back with a Star.*
 
-English · [简体中文](README.zh-CN.md) · [Download v0.1.1](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) · [Agent installation guide](INSTALL.md) · [MIT](LICENSE)
+English · [简体中文](README.zh-CN.md) · [Download v0.1.2](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) · [Agent installation guide](INSTALL.md) · [MIT](LICENSE)
 
 StarAfter asks if you'd like to star a public GitHub project after your AI agent successfully installs or deploys it. It runs locally with Codex, DeepSeek Harness, Antigravity, Claude Code and other agents. No hosted service or telemetry.
 
@@ -14,6 +14,13 @@ StarAfter asks if you'd like to star a public GitHub project after your AI agent
 
 Ask for a Star in your original request or choose after the work is done. Codex asks in chat. Other hosts can show an MCP form. Silence never counts as approval. A failed Star leaves your deployment intact.
 
+## What changed in v0.1.2
+
+- A GitHub link or `owner/repo` on its own prompts the agent to check context. Reading code or asking how to install a project does not qualify.
+- For a fork, choose the installed project or its verified original. Each decision can star at most one repository. “Star it” still prompts for a fork. “Star bob/tool” selects that exact repository.
+- For a verified rename or transfer, check the old and new names and confirm again, even if you asked for a Star earlier.
+- Custom Claude Code profiles now use `CLAUDE_CONFIG_DIR/.claude.json`. Preview an upgrade with `install --agents claude --dry-run`. The installer migrates only unchanged, managed registrations and stops on conflicts.
+
 ## Install with your agent
 
 Copy this into your agent's chat.
@@ -23,7 +30,7 @@ Install https://github.com/sadalsuud233/StarAfter for my existing agents.
 Follow INSTALL.md, preview the changes first and verify with the offline demo.
 ```
 
-Prefer a local install? [Download the v0.1.1 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip) and extract it. It includes Windows and Linux builds for x64 and ARM64. WSL uses the Linux build. You can [install in one command](#install-in-one-command) without Go.
+Prefer a local install? [Download the v0.1.2 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip) and extract it. It includes Windows and Linux builds for x64 and ARM64. WSL uses the Linux build. You can [install in one command](#install-in-one-command) without Go.
 
 **macOS** binaries are on hold pending native testing. The current release covers Windows, Linux and WSL.
 
@@ -33,6 +40,7 @@ From an extracted bundle with a `dist` directory, run the demo with a temporary 
 
 ```powershell
 .\dist\starafter-windows-amd64.exe demo
+.\dist\starafter-windows-amd64.exe demo --fork --moved
 ```
 
 On Linux and WSL use the matching Linux binary. Restore its execute bit with `chmod u+x` if necessary. Pick `amd64` for x64 computers and `arm64` for ARM64 systems.
@@ -83,7 +91,7 @@ Use `--dry-run` to preview and `--skills-only` to leave hook and MCP settings al
 On Windows use `& "$HOME\.starafter\bin\starafter.exe" status` and the same subcommands.
 
 - A signed-in GitHub CLI account for github.com takes precedence. Start with `status` if you already use `gh`. The tool ignores automation credentials from `GH_TOKEN` and `GITHUB_TOKEN`.
-- With no active CLI session, sign in with `gh auth login --web`. The v0.1.1 release has no preset app ID. Without `gh`, use `starafter login --client-id <client-id>` with your own GitHub App. See [device login](docs/integrations.md#device-login).
+- With no active CLI session, sign in with `gh auth login --web`. The v0.1.2 release has no preset app ID. Without `gh`, use `starafter login --client-id <client-id>` with your own GitHub App. See [device login](docs/integrations.md#device-login).
 - Agents under one OS user share preferences per GitHub account. **Never ask** persists until `reminders on`. A new explicit instruction to star a particular project still works.
 - `logout` removes the StarAfter credential from the OS keyring. `uninstall` removes managed integrations and keeps preferences and credentials. On Windows, uninstalling from the running installed executable leaves that file in place. Delete it after exit or uninstall from a separate release binary.
 - The conversation language and system locale choose English or Chinese. Use `STARAFTER_LANG=en` or `zh` to set the CLI language.
@@ -92,7 +100,8 @@ On Windows use `& "$HOME\.starafter\bin\starafter.exe" status` and the same subc
 
 | Situation | Behavior |
 | --- | --- |
-| “Deploy this and star it if successful” | Check the specified project after success and star once |
+| “Deploy this and star it if successful” | Star an unambiguous project after success. Ask for a choice on a fork or after a move |
+| “Install bob/tool and star alice/tool” | Act directly only if GitHub confirms alice/tool is the original of bob/tool and the install address has not moved |
 | “Install this CLI” | Show the repository and account and wait for a choice |
 | Project name only | Verify upstream from the publisher’s website or authoritative package metadata. Skip if ambiguous |
 | Read, download, clone, failure, cancellation or indirect dependency | Skip |

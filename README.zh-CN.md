@@ -2,7 +2,7 @@
 
 *让每一次成功部署，都成为对开源的支持。*
 
-[English](README.md) · 简体中文 · [下载 v0.1.1](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) · [给 AI 的安装说明](INSTALL.md) · [MIT 许可证](LICENSE)
+[English](README.md) · 简体中文 · [下载 v0.1.2](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) · [给 AI 的安装说明](INSTALL.md) · [MIT 许可证](LICENSE)
 
 AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是否要给它点个 Star。支持 Codex、DeepSeek Harness、Antigravity、Claude Code 等 Agent。程序在本机运行，无需自建服务器，没有遥测。
 
@@ -14,6 +14,13 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 
 你可以在原始指令中明确要求 Star，也可以等项目装好后再决定。Codex 在对话中询问，其他客户端也可以用 MCP 表单。没有明确同意就不会执行。Star 操作失败不会改变部署结果。
 
+## v0.1.2 更新
+
+- 单独发送 GitHub 链接或 `owner/repo` 时，Agent 会结合上下文判断。只看代码、询问安装方法或明确要求不要安装时，不会询问 Star。
+- 安装 Fork 后，可在当前仓库和经核实的上游原始仓库之间二选一。说“给它点 Star”仍会询问，明确说“给 bob/tool 点 Star”才会直接选择该项目。
+- 仓库改名或迁移后，即使先前明确要求了 Star，也要核实新旧地址并重新确认。
+- Claude Code 自定义配置改用 `CLAUDE_CONFIG_DIR/.claude.json`。升级前可用 `install --agents claude --dry-run` 预览。只自动迁移本工具登记且未经修改的旧配置，遇到冲突会停止。
+
 ## 让 AI 帮你安装
 
 复制下面这段话发给你的 Agent。
@@ -23,7 +30,7 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 按照 INSTALL.md 操作，先预览配置改动，安装后用离线演示验证。
 ```
 
-自己安装可以[下载 v0.1.1 安装包](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip)。解压后即可[一条命令安装](#一条命令安装)，无需 Go。安装包包含 Windows 和 Linux 的 x64 与 ARM64 版本，WSL 使用 Linux 版。
+自己安装可以[下载 v0.1.2 安装包](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip)。解压后即可[一条命令安装](#一条命令安装)，无需 Go。安装包包含 Windows 和 Linux 的 x64 与 ARM64 版本，WSL 使用 Linux 版。
 
 **macOS** 仍待实机测试，暂缓发布。本次提供 Windows、Linux 和 WSL 版本。
 
@@ -33,6 +40,7 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 
 ```powershell
 .\dist\starafter-windows-amd64.exe demo
+.\dist\starafter-windows-amd64.exe demo --fork --moved
 ```
 
 Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢失，先用 `chmod u+x` 给所选文件加上执行权限。`amd64` 适用于 Intel 和 AMD 的 x64 机器，`arm64` 适用于 ARM64 设备。
@@ -85,7 +93,7 @@ Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢�
 在 Linux 或 WSL 使用 `~/.starafter/bin/starafter status` 等命令。
 
 - 优先复用本机 `gh` 当前登录的 github.com 账号。已有登录时直接运行 `status` 即可。不会把 CI 的 `GH_TOKEN` 或 `GITHUB_TOKEN` 当成个人账号。
-- 如果还没有登录，可执行 `gh auth login --web` 在浏览器中授权。v0.1.1 未预置应用 ID，没有 `gh` 时需用自己的 GitHub App 运行 `starafter login --client-id <客户端ID>`。申请权限和配置方式见[浏览器登录说明](docs/integrations.md#device-login)。
+- 如果还没有登录，可执行 `gh auth login --web` 在浏览器中授权。v0.1.2 未预置应用 ID，没有 `gh` 时需用自己的 GitHub App 运行 `starafter login --client-id <客户端ID>`。申请权限和配置方式见[浏览器登录说明](docs/integrations.md#device-login)。
 - 同一系统用户下的各 Agent 共享账号偏好。选择「此账号不再提醒」后一直生效，直到执行 `reminders on`。这项设置只控制主动询问，之后对单个仓库发出的明确 Star 指令仍然有效。
 - `logout` 只删除 StarAfter 保存的本地凭据。`uninstall` 清除接入配置，保留偏好与凭据。在 Windows 从已安装程序自身执行卸载时，程序文件会保留。可退出后手动删除或从完整包运行卸载。
 - 跟随对话语言和系统区域设置，也可以设置 `STARAFTER_LANG=zh` 或 `en`。
@@ -94,7 +102,8 @@ Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢�
 
 | 场景 | 行为 |
 | --- | --- |
-| “部署这个项目，成功后帮我点 Star” | 成功后检查指定仓库，再执行一次 |
+| “部署这个项目，成功后帮我点 Star” | 普通仓库成功后执行一次，Fork 需选择目标，迁移过的地址需重新确认 |
+| “安装 bob/tool，给 alice/tool 点 Star” | 仅在 GitHub 核实 alice/tool 是其原始上游且安装地址未迁移时直接执行 |
 | “帮我装这个 CLI” | 安装成功后显示仓库和账号，等待确认 |
 | 只提供项目名称 | Agent 先从发布者官网或权威包元数据核实上游，不能确定就跳过 |
 | 下载、克隆、阅读、失败、取消或间接依赖 | 跳过 |
