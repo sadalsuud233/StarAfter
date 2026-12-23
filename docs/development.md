@@ -41,8 +41,8 @@ go run ./tools/release -version v0.1.1
 
 Six executables and `SHA256SUMS` appear in `dist/`. Set `STARAFTER_CLIENT_ID` before building to embed a public client ID if you maintain a GitHub App. The device flow needs no client secret. Avoid putting any secret in build flags. An unconfigured build can use `gh` or the user's client ID at login.
 
-The CI workflow runs unit tests and installation previews on Linux, macOS and Windows. A matching Git tag triggers a separate workflow that creates a draft GitHub release for manual review. The scripts expect the assets to be published under the version named in `install.sh` and `install.ps1`. Bump the version string and script defaults together before tagging.
+The CI workflow runs unit tests and installation previews on Linux and Windows. During the macOS release pause, use **Build and test → Run workflow** with the macOS option enabled to test on an Intel Mac and cross-compile for Apple silicon. A matching Git tag creates a draft for manual review. Bump the version string and script defaults together before tagging.
 
-The project uses the [MIT license](../LICENSE). Review the [third-party notices](../THIRD_PARTY_NOTICES.txt) before publishing. The release workflow bundles the tagged source, the six binaries and their checksums in one ZIP, then adds the ZIP digest to the external checksum file. Verify the release source separately. For a fork, set `STARAFTER_REPO` or pass `-Repository` to download from your own releases.
+The project uses the [MIT license](../LICENSE). Review the [third-party notices](../THIRD_PARTY_NOTICES.txt) before publishing. The draft includes all build targets. For v0.1.1, publish only the four Windows and Linux binaries. Exclude both Darwin files from individual downloads and the ZIP. The internal checksum file covers the four programs. The external file also covers the ZIP. For a fork, set `STARAFTER_REPO` or pass `-Repository` to download from your own releases.
 
-本项目采用 [MIT 许可证](../LICENSE)。发布前核对第三方声明，按需配置公开的应用客户端 ID。推送版本标签的工作流只准备草稿，发布者检查文件和校验和后再正式发布。完整 ZIP 内的校验文件覆盖六个程序，发布页的校验文件还包含完整 ZIP 的哈希。用户把 GitHub 链接交给 AI 安装时，AI 可按 [INSTALL.md](../INSTALL.md) 识别目标和安装方式。
+本项目采用 [MIT 许可证](../LICENSE)。推送版本标签后会生成包含所有构建目标的草稿。v0.1.1 暂缓发布 macOS 程序，发布前从单独下载项和 ZIP 内移除两个 Darwin 文件，重新生成校验清单。ZIP 内覆盖四个程序，发布页额外覆盖 ZIP 本身。可在 GitHub Actions 手动运行 Build and test，勾选 macOS 选项恢复实机验证。

@@ -21,7 +21,9 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 按照 INSTALL.md 操作，先预览配置改动，安装后用离线演示验证。
 ```
 
-自己安装可以[下载完整 ZIP 包](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip)。解压后即可[一条命令安装](#一条命令安装)，无需 Go。完整包包含 Windows、macOS 和 Linux 的 x64 与 ARM64 版本，WSL 使用 Linux 版。
+自己安装可以[下载 v0.1.1 安装包](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip)。解压后即可[一条命令安装](#一条命令安装)，无需 Go。安装包包含 Windows 和 Linux 的 x64 与 ARM64 版本，WSL 使用 Linux 版。
+
+**macOS** 仍待实机测试，暂缓发布。本次提供 Windows、Linux 和 WSL 版本。
 
 ## 先离线试一下
 
@@ -31,7 +33,7 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 .\dist\starafter-windows-amd64.exe demo
 ```
 
-macOS 和 Linux 请使用对应平台的程序。解压后如果执行权限丢失，先用 `chmod u+x` 给所选文件加上执行权限。`amd64` 适用于 Intel 和 AMD 的 x64 机器，`arm64` 适用于 Apple 芯片等 ARM64 设备。WSL 使用 Linux 版。
+Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢失，先用 `chmod u+x` 给所选文件加上执行权限。`amd64` 适用于 Intel 和 AMD 的 x64 机器，`arm64` 适用于 ARM64 设备。
 
 ## 一条命令安装
 
@@ -40,7 +42,7 @@ macOS 和 Linux 请使用对应平台的程序。解压后如果执行权限丢�
 | Windows x64 完整包 | `.\dist\starafter-windows-amd64.exe install` |
 | Windows ARM64 完整包 | `.\dist\starafter-windows-arm64.exe install` |
 | Windows PowerShell 脚本 | `.\install.ps1` |
-| macOS、Linux、WSL | `sh ./install.sh` |
+| Linux、WSL | `sh ./install.sh` |
 | 已安装 Go 1.26 或更高版本的源码环境 | `go run ./cmd/starafter install` |
 
 脚本优先使用完整包里的程序并核验 SHA-256。如果克隆了仓库或下载了 GitHub 源码 ZIP，脚本会在有 Go 时本地编译，没有 Go 时下载并核验对应版本的程序。如果 Windows 限制脚本执行，直接运行对应的 EXE 即可。单独下载的可执行文件也能独立运行 `install`。
@@ -78,7 +80,7 @@ macOS 和 Linux 请使用对应平台的程序。解压后如果执行权限丢�
 & "$HOME\.starafter\bin\starafter.exe" uninstall --dry-run
 ```
 
-在 macOS、Linux 或 WSL 使用 `~/.starafter/bin/starafter status` 等命令。
+在 Linux 或 WSL 使用 `~/.starafter/bin/starafter status` 等命令。
 
 - 优先复用本机 `gh` 当前登录的 github.com 账号。已有登录时直接运行 `status` 即可。不会把 CI 的 `GH_TOKEN` 或 `GITHUB_TOKEN` 当成个人账号。
 - 如果还没有登录，可执行 `gh auth login --web` 在浏览器中授权。v0.1.1 未预置应用 ID，没有 `gh` 时需用自己的 GitHub App 运行 `starafter login --client-id <客户端ID>`。申请权限和配置方式见[浏览器登录说明](docs/integrations.md#device-login)。

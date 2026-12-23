@@ -21,7 +21,9 @@ Install https://github.com/sadalsuud233/StarAfter for my existing agents.
 Follow INSTALL.md, preview the changes first and verify with the offline demo.
 ```
 
-Prefer a local install? [Download the complete ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip) and extract it. It includes all six Windows, macOS and Linux builds for x64 and ARM64. WSL uses the Linux build. You can [install in one command](#install-in-one-command) without Go.
+Prefer a local install? [Download the v0.1.1 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.1/StarAfter-v0.1.1-full.zip) and extract it. It includes Windows and Linux builds for x64 and ARM64. WSL uses the Linux build. You can [install in one command](#install-in-one-command) without Go.
+
+**macOS** binaries are on hold pending native testing. The current release covers Windows, Linux and WSL.
 
 ## Try it offline
 
@@ -31,7 +33,7 @@ From an extracted bundle with a `dist` directory, run the demo with a temporary 
 .\dist\starafter-windows-amd64.exe demo
 ```
 
-Use the matching binary on macOS or Linux. Restore its execute bit with `chmod u+x` if necessary. Pick `amd64` for x64 computers and `arm64` for Apple silicon or other ARM64 systems. WSL uses the Linux build.
+On Linux and WSL use the matching Linux binary. Restore its execute bit with `chmod u+x` if necessary. Pick `amd64` for x64 computers and `arm64` for ARM64 systems.
 
 ## Install in one command
 
@@ -40,7 +42,7 @@ Use the matching binary on macOS or Linux. Restore its execute bit with `chmod u
 | Windows x64 bundle | `.\dist\starafter-windows-amd64.exe install` |
 | Windows ARM64 bundle | `.\dist\starafter-windows-arm64.exe install` |
 | Windows PowerShell script | `.\install.ps1` |
-| macOS, Linux, WSL | `sh ./install.sh` |
+| Linux, WSL | `sh ./install.sh` |
 | Source checkout with Go 1.26 or newer | `go run ./cmd/starafter install` |
 
 The scripts verify bundled binaries with SHA-256. In a source checkout or GitHub source ZIP they build with Go if available, otherwise they download and verify the matching StarAfter release. If Windows restricts scripts, use the EXE directly. A single downloaded release binary can run `install` on its own.
