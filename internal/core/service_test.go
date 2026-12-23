@@ -16,17 +16,23 @@ import (
 type fake struct {
 	user     User
 	repo     Repository
+	mu       sync.Mutex
 	has      bool
 	failure  error
 	puts     int
-	gets     int
 	connects atomic.Int32
 }
 
 func (f *fake) Account() User                                    { return f.user }
-func (f *fake) Repo(context.Context, string) (Repository, error) { f.gets++; return f.repo, nil }
-func (f *fake) HasStar(context.Context, string) (bool, error)    { return f.has, nil }
+func (f *fake) Repo(context.Context, string) (Repository, error) { return f.repo, nil }
+func (f *fake) HasStar(context.Context, string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.has, nil
+}
 func (f *fake) PutStar(context.Context, string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.puts++
 	if f.failure != nil {
 		return f.failure
