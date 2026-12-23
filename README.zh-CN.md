@@ -1,5 +1,7 @@
 # StarAfter⭐
 
+*让每一次成功部署，都成为对开源的支持。*
+
 [English](README.md) · 简体中文 · [下载 v0.1.1](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) · [给 AI 的安装说明](INSTALL.md) · [MIT 许可证](LICENSE)
 
 AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是否要给它点个 Star。支持 Codex、DeepSeek Harness、Antigravity、Claude Code 等 Agent。程序在本机运行，无需自建服务器，没有遥测。

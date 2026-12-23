@@ -1,5 +1,7 @@
 # StarAfter⭐
 
+*Deploy with AI. Give back with a Star.*
+
 English · [简体中文](README.zh-CN.md) · [Download v0.1.1](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.1) · [Agent installation guide](INSTALL.md) · [MIT](LICENSE)
 
 StarAfter asks if you'd like to star a public GitHub project after your AI agent successfully installs or deploys it. It runs locally with Codex, DeepSeek Harness, Antigravity, Claude Code and other agents. No hosted service or telemetry.
