@@ -1,0 +1,32 @@
+name: Draft binaries for a version tag
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+      - name: Build and checksum
+        env:
+          STARAFTER_CLIENT_ID: ${{ vars.STARAFTER_CLIENT_ID }}
+        run: go run ./tools/release -version "$GITHUB_REF_NAME"
+      - name: Package the tagged source and matching executables
+        shell: bash
+        run: |
+          bundle="StarAfter-${GITHUB_REF_NAME}-full.zip"
+          git archive --format=tar --prefix=StarAfter/ "$GITHUB_SHA" | tar -xf - -C "$RUNNER_TEMP"
+          cp -R dist "$RUNNER_TEMP/StarAfter/dist"
+          (cd "$RUNNER_TEMP/StarAfter/dist" && sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/$bundle" StarAfter)
+          (cd dist && sha256sum "$bundle" >> SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Create a draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes dist/starafter-* dist/StarAfter-*-full.zip dist/SHA256SUMS LICENSE THIRD_PARTY_NOTICES.txt

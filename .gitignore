@@ -1,0 +1,9 @@
+/.work/
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+.DS_Store
+.env
