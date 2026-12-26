@@ -43,7 +43,7 @@ Follow INSTALL.md, preview the changes first and verify with the offline demo.
 | --- | --- | --- | --- |
 | StarAfter | Pending | Pending | Pending |
 | Key Manager | Pending | [ZIP ✓](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-key-manager-v0.1.3-linux.zip) · [SIG](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-key-manager-v0.1.3-linux.zip.sig.json) · [SHA](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/SHA256SUMS-key-manager-linux) | Pending |
-| Release Assistant | Pending | Pending | Pending |
+| Release Assistant | [ZIP ✓](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-release-assistant-v0.1.3-windows.zip) · [SIG](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-release-assistant-v0.1.3-windows.zip.sig.json) · [SHA](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/SHA256SUMS-release-assistant-windows) | Pending | Pending |
 
 <!-- /availability -->
 
