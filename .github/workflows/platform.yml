@@ -1,6 +1,9 @@
 name: Verify and publish one program on one platform
 on:
   workflow_call:
+    secrets:
+      STARAFTER_SIGNING_SEED: {required: true}
+      STARAFTER_SIGNING_SEED_B: {required: true}
     inputs:
       product: {type: string, required: true}
       platform: {type: string, required: true}
@@ -89,11 +92,15 @@ jobs:
           go build -o "$RUNNER_TEMP/verify" ./tools/verify
       - name: Sign archives
         env:
-          STARAFTER_SIGNING_SEED: ${{ secrets[inputs.slot == 'A' && 'STARAFTER_SIGNING_SEED' || 'STARAFTER_SIGNING_SEED_B'] }}
+          STARAFTER_SIGNING_SEED: ${{ (inputs.slot == 'A' && secrets.STARAFTER_SIGNING_SEED) || (inputs.slot == 'B' && secrets.STARAFTER_SIGNING_SEED_B) || '' }}
           STARAFTER_TSA_URL: ${{ vars.STARAFTER_TSA_URL }}
           CATALOGS: ${{ vars.STARAFTER_CATALOGS }}
         run: |
           set -euo pipefail
+          if [[ -z "${STARAFTER_SIGNING_SEED:-}" ]]; then
+            echo "::error::Missing signing secret for the approved slot in signed-release / 受保护环境未传入指定槽的签名密钥"
+            exit 1
+          fi
           args=()
           if [[ -n "$CATALOGS" ]]; then
             mkdir "$RUNNER_TEMP/catalogs"

@@ -43,6 +43,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.shared.outputs.matrix) }}
     uses: ./.github/workflows/platform.yml
+    # Only forward the two signing names. Values live in signed-release.
+    secrets:
+      STARAFTER_SIGNING_SEED: ${{ secrets.STARAFTER_SIGNING_SEED }}
+      STARAFTER_SIGNING_SEED_B: ${{ secrets.STARAFTER_SIGNING_SEED_B }}
     with:
       product: ${{ matrix.product }}
       platform: ${{ matrix.platform }}
