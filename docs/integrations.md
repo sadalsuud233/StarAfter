@@ -8,7 +8,7 @@ All paths below are relative to the current user's home. Every skill entry is a 
 
 | `--agents` | Skill root | Other managed files |
 | --- | --- | --- |
-| [dsh](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md) | `.dsh/skills` | Optional configuration in `.starafter/examples/dsh.cordis.yml` |
+| [dsh](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md) | `.dsh/skills` | `cordis.patch.yml` or profile patches, template in `.starafter/examples/dsh.patch.yml` |
 | [antigravity](https://antigravity.google/docs/skills/) | `.gemini/config/skills` | [hooks.json](https://antigravity.google/docs/hooks/) and [mcp_config.json](https://antigravity.google/docs/mcp/) in `.gemini/config` |
 | [codex](https://developers.openai.com/codex/skills/) | `.agents/skills` | [hooks.json](https://developers.openai.com/codex/hooks) and [config.toml](https://developers.openai.com/codex/mcp/) in `.codex` |
 | [claude](https://code.claude.com/docs/en/hooks) | `.claude/skills` | `.claude/settings.json` and `.claude.json` |
@@ -23,9 +23,9 @@ The installer respects absolute `DSH_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR`
 
 **Claude Code 自定义目录**　未设置环境变量时仍使用 `~/.claude.json`。升级时保留原来的绝对路径设置。安装器检查旧版登记和文件摘要，只迁移原样保留的 StarAfter 配置。目标文件冲突时停止，写入失败时逆序回滚，保留其他插件和用户的改动。
 
-**DeepSeek Harness** loads the skill from the user directory. To use native MCP as well, register the absolute installed executable as a local stdio command with the single argument `mcp` in the active profile. The installer produces a [Cordis client entry](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md) for profiles that use YAML. Keep the existing profile and add just that entry once.
+**DeepSeek Harness** uses the Skill and, on compatible installations, a managed Cordis patch. See [management](management.md) for custom profiles and fallback. Generic agents can merge the single server in `~/.starafter/examples/mcp.json` and use the accompanying RULES.md.
 
-**其他 Agent** 可以将 `~/.starafter/examples/RULES.md` 中的规则合并到客户端的用户规则。支持 MCP 的客户端可参考同目录的 `mcp.json`，只合并 `starafter` 项。DeepSeek Harness 默认通过 Skill 调用 CLI。要额外启用 MCP，可在客户端设置里添加本地 stdio 服务，命令填已安装程序的绝对路径，参数为 `mcp`，或参考 `dsh.cordis.yml`。不要用示例替换整份预设。
+**DeepSeek Harness** 支持自动合并 Cordis 补丁。自定义配置和降级说明见[管理指南](management.md)。其他 Agent 可按需合并示例中的单个服务和规则。
 
 ## Device login
 

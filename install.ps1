@@ -7,7 +7,7 @@ param(
     [switch] $FromSource,
     [string] $Repository,
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$')]
-    [string] $Version = 'v0.1.2'
+    [string] $Version = 'v0.1.3'
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -42,7 +42,7 @@ try {
             $base = "https://github.com/$Repository/releases/download/$Version"
             $binary = "$tmp.exe"
             $checksum = "$tmp.sha256"
-            Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $checksum
+            Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS-windows" -OutFile $checksum
             Invoke-WebRequest -UseBasicParsing -Uri "$base/$asset" -OutFile $binary
         }
         $pattern = '^([0-9a-fA-F]{64})  ' + [regex]::Escape($asset) + '$'

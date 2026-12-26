@@ -2,7 +2,7 @@
 
 *Deploy with AI. Give back with a Star.*
 
-English · [简体中文](README.zh-CN.md) · [Download v0.1.2](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) · [Agent installation guide](INSTALL.md) · [MIT](LICENSE)
+English · [简体中文](README.zh-CN.md) · [Download v0.1.3](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.3) · [Agent installation guide](INSTALL.md) · [MIT](LICENSE)
 
 StarAfter asks if you'd like to star a public GitHub project after your AI agent successfully installs or deploys it. It runs locally with Codex, DeepSeek Harness, Antigravity, Claude Code and other agents. No hosted service or telemetry.
 
@@ -14,12 +14,17 @@ StarAfter asks if you'd like to star a public GitHub project after your AI agent
 
 Ask for a Star in your original request or choose after the work is done. Codex asks in chat. Other hosts can show an MCP form. Silence never counts as approval. A failed Star leaves your deployment intact.
 
-## What changed in v0.1.2
+## What changed in v0.1.3
 
-- A GitHub link or `owner/repo` on its own prompts the agent to check context. Reading code or asking how to install a project does not qualify.
-- For a fork, choose the installed project or its verified original. Each decision can star at most one repository. “Star it” still prompts for a fork. “Star bob/tool” selects that exact repository.
-- For a verified rename or transfer, check the old and new names and confirm again, even if you asked for a Star earlier.
-- Custom Claude Code profiles now use `CLAUDE_CONFIG_DIR/.claude.json`. Preview an upgrade with `install --agents claude --dry-run`. The installer migrates only unchanged, managed registrations and stops on conflicts.
+Hooks filter quoted content, deployment reports and negated requests in English and Chinese. The agent checks the context of each request. After a verified update, StarAfter keeps one previous build for rollback. Preview redundant copies with `starafter cleanup --dry-run`. Locked files are deferred and unverified files require individual approval.
+
+Windows Gemini CLI hooks now use PowerShell. The installer probes hooks and registers compatible DSH profiles. Run `starafter` in a terminal for the menu or `doctor --json` for offline checks. See [management](docs/management.md) and [signing](docs/signing.md) for encrypted backups and updates.
+
+[Downloads by platform](DOWNLOADS.md) · [Maintainer handbook](docs/maintainer.md)
+
+The standard installer installs only StarAfter. Separate Key Manager and Release Assistant downloads are for maintainers. Their optional desktop views require local Python 3 with Tk.
+
+Key Manager supports an opt-in single USB mode with a separate recovery drill. Losing that disk can mean losing the root key permanently. See the [backup options](docs/maintainer.md).
 
 ## Install with your agent
 
@@ -30,9 +35,17 @@ Install https://github.com/sadalsuud233/StarAfter for my existing agents.
 Follow INSTALL.md, preview the changes first and verify with the offline demo.
 ```
 
-Prefer a local install? [Download the v0.1.2 ZIP](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip) and extract it. It includes Windows and Linux builds for x64 and ARM64. WSL uses the Linux build. You can [install in one command](#install-in-one-command) without Go.
+[v0.1.3 ZIP](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.3) · Platforms ship independently for x64 and ARM64. WSL uses Linux.
 
-**macOS** binaries are on hold pending native testing. The current release covers Windows, Linux and WSL.
+<!-- availability -->
+
+| Program | Windows | Linux / WSL | macOS |
+| --- | --- | --- | --- |
+| StarAfter | Pending | Pending | Pending |
+| Key Manager | Pending | Pending | Pending |
+| Release Assistant | Pending | Pending | Pending |
+
+<!-- /availability -->
 
 ## Try it offline
 
@@ -52,8 +65,8 @@ On Linux and WSL use the matching Linux binary. Restore its execute bit with `ch
 | Windows x64 bundle | `.\dist\starafter-windows-amd64.exe install` |
 | Windows ARM64 bundle | `.\dist\starafter-windows-arm64.exe install` |
 | Windows PowerShell script | `.\install.ps1` |
-| Linux, WSL | `sh ./install.sh` |
-| Source checkout with Go 1.26 or newer | `go run ./cmd/starafter install` |
+| Linux, WSL, macOS | `sh ./install.sh` |
+| Source checkout with Go 1.27 or newer | `go run ./cmd/starafter install` |
 
 The scripts verify bundled binaries with SHA-256. In a source checkout or GitHub source ZIP they build with Go if available, otherwise they download and verify the matching StarAfter release. If Windows restricts scripts, use the EXE directly. A single downloaded release binary can run `install` on its own.
 
@@ -69,7 +82,7 @@ Use `--dry-run` to preview and `--skills-only` to leave hook and MCP settings al
 
 | Agent | Default integration |
 | --- | --- |
-| DeepSeek Harness (dsh) | User skill calling the CLI, optional MCP import |
+| DeepSeek Harness (dsh) | Skill and managed MCP on compatible profiles |
 | Antigravity | Skill, PreInvocation hook, MCP |
 | Codex | Skill, UserPromptSubmit hook, MCP |
 | Claude Code | Skill, UserPromptSubmit hook, MCP |
@@ -91,7 +104,7 @@ Use `--dry-run` to preview and `--skills-only` to leave hook and MCP settings al
 On Windows use `& "$HOME\.starafter\bin\starafter.exe" status` and the same subcommands.
 
 - A signed-in GitHub CLI account for github.com takes precedence. Start with `status` if you already use `gh`. The tool ignores automation credentials from `GH_TOKEN` and `GITHUB_TOKEN`.
-- With no active CLI session, sign in with `gh auth login --web`. The v0.1.2 release has no preset app ID. Without `gh`, use `starafter login --client-id <client-id>` with your own GitHub App. See [device login](docs/integrations.md#device-login).
+- With no active CLI session, sign in with `gh auth login --web`. The v0.1.3 release has no preset app ID. Without `gh`, use `starafter login --client-id <client-id>` with your own GitHub App. See [device login](docs/integrations.md#device-login).
 - Agents under one OS user share preferences per GitHub account. **Never ask** persists until `reminders on`. A new explicit instruction to star a particular project still works.
 - `logout` removes the StarAfter credential from the OS keyring. `uninstall` removes managed integrations and keeps preferences and credentials. On Windows, uninstalling from the running installed executable leaves that file in place. Delete it after exit or uninstall from a separate release binary.
 - The conversation language and system locale choose English or Chinese. Use `STARAFTER_LANG=en` or `zh` to set the CLI language.

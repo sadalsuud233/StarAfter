@@ -144,11 +144,14 @@ func promptHook(m object, event, command string, remove, owned bool) error {
 			if !owned {
 				return conflict
 			}
+			if found {
+				continue
+			}
 			found = true
 			if remove {
 				continue
 			}
-		} else if raw, _ := json.Marshal(r); bytes.Contains(raw, []byte("starafter.exe")) || bytes.Contains(raw, []byte("/starafter\"")) {
+		} else if raw, _ := json.Marshal(r); bytes.Contains(raw, []byte("starafter.exe")) || (bytes.Contains(raw, []byte("/starafter")) && bytes.Contains(raw, []byte(" hook"))) {
 			return conflict
 		}
 		kept = append(kept, r)
@@ -168,6 +171,9 @@ func promptHook(m object, event, command string, remove, owned bool) error {
 }
 
 func editJSON(raw []byte, kind, exe string, remove, owned bool) ([]byte, error) {
+	return editWithHook(raw, kind, exe, remove, owned, "")
+}
+func editWithHook(raw []byte, kind, exe string, remove, owned bool, override string) ([]byte, error) {
 	m, err := readJSON(raw)
 	if err != nil {
 		return nil, fmt.Errorf("strict JSON required (%w), use --skills-only to leave settings untouched", err)
@@ -190,10 +196,13 @@ func editJSON(raw []byte, kind, exe string, remove, owned bool) ([]byte, error) 
 		if err != nil {
 			return nil, err
 		}
-		if kind == "codex" && runtime.GOOS == "windows" {
+		if (kind == "codex" || kind == "gemini") && runtime.GOOS == "windows" {
 			// The Windows Codex session shell is PowerShell. It needs
 			// the call operator in front of a quoted executable path.
 			cmd = "& " + cmd
+		}
+		if override != "" {
+			cmd = override
 		}
 		switch kind {
 		case "antigravity":

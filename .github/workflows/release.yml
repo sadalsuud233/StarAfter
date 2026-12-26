@@ -1,31 +1,58 @@
-name: Draft binaries for a version tag
+name: Approved stable release
+run-name: Release ${{ github.ref_name }} · ${{ inputs.plan }}
 on:
-  push:
-    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      commit: {type: string, required: true}
+      policy: {type: string, required: true}
+      slot: {type: choice, options: [A, B], required: true}
+      targets: {type: string, required: true}
+      plan: {type: string, required: true}
+      approval: {type: string, required: true}
+      expires: {type: string, required: true}
 permissions:
-  contents: write
+  contents: read
 jobs:
-  build:
+  shared:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
+        with: {fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-      - run: go run ./tools/release -check -version "$GITHUB_REF_NAME"
-      - run: go test -race ./...
-      - name: Build and checksum
+        with: {go-version-file: go.mod}
+      - id: check
         env:
-          STARAFTER_CLIENT_ID: ${{ vars.STARAFTER_CLIENT_ID }}
-        run: go run ./tools/release -version "$GITHUB_REF_NAME"
-      - name: Verify Windows and Linux assets
-        shell: bash
+          PLAN: ${{ inputs.plan }}
+          APPROVAL: ${{ inputs.approval }}
+          SLOT: ${{ inputs.slot }}
+          COMMIT: ${{ inputs.commit }}
+          POLICY: ${{ inputs.policy }}
+          TARGETS: ${{ inputs.targets }}
+          EXPIRES: ${{ inputs.expires }}
         run: |
-          bundle="StarAfter-${GITHUB_REF_NAME}-full.zip"
-          (cd dist && sha256sum -c SHA256SUMS)
-          unzip -q "dist/$bundle" -d "$RUNNER_TEMP"
-          (cd "$RUNNER_TEMP/StarAfter/dist" && sha256sum -c SHA256SUMS && test "$(ls -1 | wc -l)" -eq 5)
-      - name: Create a draft for manual review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes dist/starafter-windows-{amd64,arm64}.exe dist/starafter-linux-{amd64,arm64} "dist/StarAfter-$GITHUB_REF_NAME-full.zip" dist/SHA256SUMS LICENSE THIRD_PARTY_NOTICES.txt
+          python tools/pipeline.py gate
+          python -B -m unittest discover -s tools -p "test_*.py"
+          go mod verify
+          go test -race -count=1 ./internal/update ./internal/custody ./internal/operator ./tools/release
+          go run ./tools/release -check -version "$GITHUB_REF_NAME"
+  platform:
+    needs: shared
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.shared.outputs.matrix) }}
+    uses: ./.github/workflows/platform.yml
+    with:
+      product: ${{ matrix.product }}
+      platform: ${{ matrix.platform }}
+      runner: ${{ matrix.runner }}
+      commit: ${{ inputs.commit }}
+      policy: ${{ inputs.policy }}
+      slot: ${{ inputs.slot }}
+      targets: ${{ inputs.targets }}
+      plan: ${{ inputs.plan }}
+      approval: ${{ inputs.approval }}
+      expires: ${{ inputs.expires }}
+    permissions:
+      contents: write

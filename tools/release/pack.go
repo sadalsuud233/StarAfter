@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var managed = []string{"install.ps1", "install.sh", "README.md", "README.zh-CN.md", "INSTALL.md", "docs/development.md"}
+var managed = []string{"install.ps1", "install.sh", "README.md", "README.zh-CN.md", "INSTALL.md", "docs/development.md", "docs/signing.md"}
 var releaseVersion = regexp.MustCompile(`\bv[0-9]+\.[0-9]+\.[0-9]+\b`)
 
 func checkVersion(v string, sync bool) error {
@@ -55,11 +55,7 @@ func bundle(out, v string, names []string, inner string) error {
 	if !bytes.Contains(files, []byte("VERSION\x00")) {
 		return fmt.Errorf("VERSION must be tracked before packaging")
 	}
-	for _, name := range names {
-		if strings.Contains(name, "darwin") {
-			return fmt.Errorf("macOS distribution is paused")
-		}
-	}
+
 	prefix := "StarAfter-v" + v
 	source := filepath.Join(out, prefix+"-source.zip")
 	if err = writeZip(source, out, list, nil, ""); err != nil {
@@ -77,7 +73,7 @@ func bundle(out, v string, names []string, inner string) error {
 	return os.WriteFile(filepath.Join(out, "SHA256SUMS"), []byte(outer), 0644)
 }
 
-func writeZip(path, out string, files, names []string, inner string) (err error) {
+func writeZip(path, out string, files, names []string, inner string, proof ...[]byte) (err error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
@@ -135,6 +131,11 @@ func writeZip(path, out string, files, names []string, inner string) (err error)
 	}
 	if inner != "" {
 		if err = add("dist/SHA256SUMS", []byte(inner), false); err != nil {
+			return err
+		}
+	}
+	if len(proof) > 0 {
+		if err = add("dist/signature.json", proof[0], false); err != nil {
 			return err
 		}
 	}

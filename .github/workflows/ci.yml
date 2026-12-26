@@ -1,14 +1,5 @@
 name: Build and test
-on:
-  push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      include_macos:
-        description: Also run the paused macOS checks
-        type: boolean
-        default: true
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -16,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.include_macos && '["ubuntu-latest","macos-26-intel","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -31,9 +22,6 @@ jobs:
         run: go test -race ./...
       - if: runner.os != 'Windows'
         run: sh install.sh --dry-run --agents all
-      - name: Check the Apple silicon build
-        if: runner.os == 'macOS'
-        run: CGO_ENABLED=0 GOARCH=arm64 go build ./...
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./install.ps1 -FromSource -DryRun -Agents all

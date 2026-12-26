@@ -62,6 +62,7 @@ func ghToken(ctx context.Context) string {
 	}
 	return strings.TrimSpace(string(b))
 }
+func HasLocalToken(ctx context.Context) bool { return ghToken(ctx) != "" }
 func Connect(ctx context.Context) (core.Session, error) {
 	if t := ghToken(ctx); t != "" {
 		// Never switch silently to another account on an API error.

@@ -16,7 +16,9 @@ import (
 	"sort"
 	"strings"
 
+	"starafter"
 	"starafter/internal/local"
+	"starafter/internal/update"
 )
 
 //go:embed skill.md
@@ -26,6 +28,12 @@ type Options struct {
 	Home, Executable, Agents   string
 	SkillsOnly, DryRun, Remove bool
 	Lang                       local.Lang
+	Managed, Repair, Upgrade   bool
+	Profiles                   string
+	Confirm                    func(string) bool
+	probes                     map[string]int
+	degraded                   map[string]bool
+	selected                   *[]string
 }
 type registration struct{ path, kind string }
 type target struct {
@@ -104,12 +112,17 @@ func (o Options) selectTargets() ([]target, error) {
 }
 
 type record struct {
-	Kind    string `json:"kind"`
-	Created bool   `json:"created,omitempty"`
-	Empty   bool   `json:"empty,omitempty"`
-	Digest  string `json:"digest"`
+	Kind      string `json:"kind"`
+	Created   bool   `json:"created,omitempty"`
+	Empty     bool   `json:"empty,omitempty"`
+	Digest    string `json:"digest"`
+	Hook      int    `json:"hook,omitempty"`
+	Disabled  bool   `json:"disabled,omitempty"`
+	EmptyList bool   `json:"emptyList,omitempty"`
 }
 type manifest struct {
+	Retired []retired         `json:"retired,omitempty"`
+	Release string            `json:"release,omitempty"`
 	Version int               `json:"version"`
 	Files   map[string]record `json:"files"`
 }
@@ -140,6 +153,13 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 	if original != nil && (json.Unmarshal(original, &m) != nil || m.Version != 1 || m.Files == nil) {
 		return nil, errors.New("invalid install.json")
 	}
+	oldVersion := m.Release
+	if o.Managed && !o.Remove {
+		if m.Release != "" && (!update.Stable(m.Release) || update.Newer(m.Release, starafter.Version())) {
+			return nil, errors.New("refusing downgrade / 拒绝版本降级")
+		}
+		m.Release = starafter.Version()
+	}
 	routes := map[string]string{}
 	if o.Remove {
 		if original == nil {
@@ -156,18 +176,38 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 		var names []string
 		for _, t := range selected {
 			names = append(names, t.id)
+			if o.Managed && !o.SkillsOnly && t.id == "dsh" {
+				paths, problem := o.dshRoutes(t.marker, cliVersion(dshCLI()), m.Files)
+				if problem != nil {
+					fmt.Fprintln(log, o.Lang.Text("DSH: unsupported version or configuration conflict. Skill only. Review examples/dsh.patch.yml.", "DSH 版本未知或配置冲突，仅使用 Skill。请查看 examples/dsh.patch.yml。"))
+					o.degraded["dsh"] = true
+				} else {
+					for _, path := range paths {
+						routes[path] = "patch"
+					}
+				}
+			}
 			routes[filepath.Join(t.skillDir, "starafter", "SKILL.md")] = "skill"
 			if !o.SkillsOnly {
 				for _, reg := range t.extra {
+					if o.Upgrade {
+						if _, ok := m.Files[reg.path]; !ok {
+							continue
+						}
+					}
 					routes[reg.path] = reg.kind
 				}
 			}
+		}
+		if o.selected != nil {
+			*o.selected = names
 		}
 		fmt.Fprintln(log, o.Lang.Text("Agents", "适配目标"), strings.Join(names, ", "))
 		routes[exe] = "binary"
 		routes[filepath.Join(dir, "examples", "mcp.json")] = "example"
 		routes[filepath.Join(dir, "examples", "RULES.md")] = "rules"
 		routes[filepath.Join(dir, "examples", "dsh.cordis.yml")] = "dsh"
+		routes[filepath.Join(dir, "examples", "dsh.patch.yml")] = "sample"
 	}
 	var paths []string
 	for path := range routes {
@@ -208,8 +248,8 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 			mode = 0755
 		}
 		switch kind {
-		case "skill", "binary", "example", "rules", "dsh":
-			if before != nil && (!owned || old.Digest != digest(before)) {
+		case "skill", "binary", "example", "rules", "dsh", "sample":
+			if before != nil && (!owned || old.Digest != digest(before)) && !(owned && kind != "binary" && o.Repair && o.Confirm != nil && o.Confirm(o.Lang.Text("Replace manually edited file with the bundled copy? ", "用内置版本替换手动编辑过的文件？ ")+path)) {
 				return nil, fmt.Errorf("%s: %w", path, conflict)
 			}
 			if o.Remove {
@@ -225,6 +265,9 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 				switch kind {
 				case "binary":
 					next, err = os.ReadFile(o.Executable)
+					if e := o.checkBinary(before, next); e != nil {
+						return nil, e
+					}
 				case "skill":
 					next = []byte(strings.ReplaceAll(skill, "{{BINARY}}", "`"+exe+"`"))
 				case "example":
@@ -236,15 +279,31 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 					}
 					next = []byte(strings.ReplaceAll(skill[start:], "{{BINARY}}", "`"+exe+"`"))
 				case "dsh":
-					next = fmt.Appendf(nil, "- id: starafter\n  name: '@deepseek-ai/dsh-mcp-client'\n  config:\n    serverName: starafter\n    transport: stdio\n    command: %q\n    args: ['mcp']\n", exe)
+					next = []byte(cordis(exe))
+				case "sample":
+					next = []byte(patch(exe))
 				}
+			}
+		case "patch":
+			next, err = mergePatch(before, exe, owned, o.Remove)
+			if o.Remove && old.EmptyList && err == nil && digest(before) == old.Digest {
+				next = append(next, []byte("[]\n")...)
 			}
 		case "toml":
 			next, err = editTOML(before, exe, o.Remove, owned)
+			if err != nil && owned && o.Repair && o.Confirm != nil && errors.Is(err, conflict) {
+				next, err = o.repairTOML(before, exe, path)
+			}
 		case "mcp", "gemini", "prompt", "codex", "antigravity":
-			next, err = editJSON(before, kind, exe, o.Remove, owned)
+			next, err = o.register(log, path, before, kind, exe, owned, old)
 		default:
 			return nil, errors.New("unknown adapter type")
+		}
+		if err != nil && kind == "mcp" && owned && o.Repair && o.Confirm != nil && errors.Is(err, conflict) {
+			var stripped []byte
+			if stripped, err = o.manualEntry(before, path, kind); err == nil {
+				next, err = editJSON(stripped, kind, exe, false, false)
+			}
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
@@ -256,7 +315,7 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 			next = []byte{}
 		}
 		if !o.Remove {
-			m.Files[path] = record{Kind: kind, Created: created, Empty: empty, Digest: digest(next)}
+			m.Files[path] = record{Kind: kind, Created: created, Empty: empty, Digest: digest(next), Hook: o.probes[kind], Disabled: o.degraded[kind], EmptyList: old.EmptyList || (kind == "patch" && strings.HasSuffix(strings.TrimSpace(string(before)), "[]"))}
 		}
 		if !local.Same(before, next) {
 			changes = append(changes, change{path, before, next, mode})
@@ -268,6 +327,13 @@ func (o Options) plan(log io.Writer) ([]change, error) {
 		delete(m.Files, legacy.path)
 		if legacy.before != nil {
 			changes = append(changes, *legacy)
+		}
+	}
+	if o.Managed && !o.Remove {
+		for _, c := range changes {
+			if c.path == exe && c.before != nil && c.after != nil {
+				o.remember(&m, oldVersion, c)
+			}
 		}
 	}
 	var updated []byte
@@ -298,13 +364,17 @@ func apply(c change) error {
 	if c.after == nil {
 		return os.Remove(c.path)
 	}
-	return local.Atomic(c.path, c.after, c.mode)
+	return replace(c)
 }
 
 func (o Options) Run(ctx context.Context, log io.Writer) error {
 	if !filepath.IsAbs(o.Home) {
 		return errors.New("an absolute home directory is required")
 	}
+	var names []string
+	o.selected = &names
+	o.probes = map[string]int{}
+	o.degraded = map[string]bool{}
 	run := func() error {
 		changes, err := o.plan(log)
 		if err != nil {
@@ -321,14 +391,58 @@ func (o Options) Run(ctx context.Context, log io.Writer) error {
 		}
 		if len(changes) == 0 {
 			fmt.Fprintln(log, o.Lang.Text("Already up to date.", "无需修改。"))
+			if o.Managed && o.Repair && !o.Remove {
+				if !o.DryRun {
+					if err := o.validateChanges(nil); err != nil {
+						return err
+					}
+				}
+				o.tidy(log)
+			}
 			return nil
 		}
 		if o.DryRun {
+			if o.Managed && o.Repair {
+				o.tidy(log)
+			}
 			fmt.Fprintln(log, o.Lang.Text("Preview only. No files changed.", "仅预览，未修改文件。"))
 			return nil
 		}
+		if o.Managed && !o.Remove {
+			needs := o.Repair || o.Upgrade
+			for _, c := range changes {
+				if c.path == binary(o.Home) && c.before != nil {
+					needs = true
+				}
+			}
+			if needs {
+				if err := o.backup(changes, names); err != nil {
+					return err
+				}
+			}
+		}
 		if err := applyAll(changes); err != nil {
 			return err
+		}
+		if o.Managed && !o.Remove {
+			if err := o.validateChanges(changes); err != nil {
+				return undoAll(changes, err)
+			}
+			for _, c := range changes {
+				if c.path == binary(o.Home) && c.before != nil {
+					if err := preserve(c); err != nil {
+						return undoAll(changes, err)
+					}
+				}
+			}
+			o.tidy(log)
+			if len(o.degraded) > 0 {
+				for _, n := range names {
+					if o.degraded[n] || o.degraded[hookFor(n)] {
+						_ = o.saveHistory("diagnostic", []string{n}, []Check{{n, "fallback", "warn", o.Lang.Text("Check shell or DSH profile, then run doctor --fix", "检查 Shell 或 DSH 配置后运行 doctor --fix")}}, nil)
+					}
+				}
+			}
 		}
 		fmt.Fprintln(log, o.Lang.Text("Done. Restart your agents and review any trust prompts.", "完成。请重启 Agent 并检查信任提示。"))
 		return nil

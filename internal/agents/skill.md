@@ -22,4 +22,8 @@ Installed executable is {{BINARY}}. Use this exact path with the host shell's ar
 - `decide --ticket TICKET --choice skip --language en` with the actual choice and language.
 - `login` is for the user to run in a local terminal.
 
+## Maintenance
+
+For maintenance requests use the installed binary's `doctor --json` locally. Only use `--online` or `upgrade` when the user explicitly requests the network operation. Preview requested repairs with `doctor --fix --dry-run --json` and restrict them with `--agent NAME`. Review warnings even when the process succeeds. A confirmation requirement must be handled by the user in their own terminal. Never fabricate input, change the host's trust settings or paste diagnostic files into chat. For old binaries, preview `cleanup --dry-run --json`. Preserve the rollback copy and any busy files. Unverified files require individual confirmation in the user's terminal. Do not report maintenance as a deployment.
+
 Use one entry point per task. Do not send a transcript, logs, local paths or tokens.

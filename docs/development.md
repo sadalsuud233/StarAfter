@@ -1,6 +1,6 @@
 # Development · 开发与发布
 
-StarAfter builds with Go 1.26 or newer. Run commands in the project root. The module uses a local import path so a source checkout can be built before a GitHub repository is selected.
+StarAfter builds with Go 1.27 or newer. Run commands in the project root. The module uses a local import path so a source checkout can be built before a GitHub repository is selected.
 
 ```sh
 go mod verify
@@ -40,13 +40,9 @@ The root [VERSION](../VERSION) is the only version source. Set it to a plain thr
 ```sh
 go generate .
 go run ./tools/release -check
-go run ./tools/release -version v0.1.2
+go run ./tools/release -version v0.1.3
 ```
 
-The version flag is an optional assertion. A mismatch between the tag, version file, scripts or links stops packaging. The build creates four executables, source and full ZIPs, and `SHA256SUMS` in `dist/`. Only Windows and Linux x64 and ARM64 builds are included. WSL uses Linux. The full ZIP contains its own manifest for the four executables. The external manifest also covers the full ZIP. Both use a fixed set of assets, so old files in the output directory are excluded.
+A local build creates six binaries plus source and full ZIPs. These are development artifacts. The release workflow uses the [signed platform build](signing.md) separately for each OS. The two macOS runners gate only macOS. After a successful upload the workflow updates the download links on main. Protect version tags and the signed-release environment before enabling publication.
 
-Set `STARAFTER_CLIENT_ID` before building to embed a public client ID if you maintain a GitHub App. Never embed a client secret. The default build supports `gh` and supplying a client ID at login.
-
-CI tests Linux and Windows. Use **Build and test → Run workflow** with macOS selected for optional Intel Mac tests and an Apple silicon cross-build. A version tag triggers a draft for review. Check the [MIT license](../LICENSE), [third-party notices](../THIRD_PARTY_NOTICES.txt) and manifests before publishing.
-
-只改根目录的 `VERSION`，然后运行 `go generate .` 同步脚本和文档。程序直接嵌入版本文件。将新源码加入 Git 后再打包。CI 会检查版本，标签不一致时停止。打包只包含本次构建的 Windows 和 Linux 共四个程序，WSL 复用 Linux 版。ZIP 内校验四个程序，外部清单还校验完整 ZIP。macOS 保留手动测试入口，暂不发布。
+修改 VERSION 后运行 `go generate .`，再检查版本和工作树。默认构建只供本地测试。正式包使用[签名发布流程](signing.md)。发布前需确认版本标签权限、环境密钥、可追加附件的发布设置和 README 更新权限。

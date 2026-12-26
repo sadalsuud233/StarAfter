@@ -7,3 +7,8 @@
 coverage.*
 .DS_Store
 .env
+*.seed
+*.private
+*.vault
+__pycache__/
+*.pyc

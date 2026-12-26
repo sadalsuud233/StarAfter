@@ -1,0 +1,124 @@
+name: Verify and publish one program on one platform
+on:
+  workflow_call:
+    inputs:
+      product: {type: string, required: true}
+      platform: {type: string, required: true}
+      runner: {type: string, required: true}
+      commit: {type: string, required: true}
+      policy: {type: string, required: true}
+      slot: {type: string, required: true}
+      targets: {type: string, required: true}
+      plan: {type: string, required: true}
+      approval: {type: string, required: true}
+      expires: {type: string, required: true}
+permissions:
+  contents: read
+env:
+  PRODUCT: ${{ inputs.product }}
+  PLATFORM: ${{ inputs.platform }}
+  PLAN: ${{ inputs.plan }}
+  APPROVAL: ${{ inputs.approval }}
+  SLOT: ${{ inputs.slot }}
+  COMMIT: ${{ inputs.commit }}
+  POLICY: ${{ inputs.policy }}
+  TARGETS: ${{ inputs.targets }}
+  EXPIRES: ${{ inputs.expires }}
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.platform == 'darwin' && '["macos-latest","macos-26-intel"]' || format('["{0}"]', inputs.runner)) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - name: Native checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$PRODUCT" in
+            starafter) pkgs=(./cmd/starafter ./internal/agents ./internal/bridge ./internal/core ./internal/github) ;;
+            key-manager) pkgs=(./cmd/key-manager ./internal/keymanager ./internal/operator ./internal/custody) ;;
+            release-assistant) pkgs=(./cmd/release-assistant ./internal/releaseops ./internal/operator ./internal/custody) ;;
+            *) exit 1 ;;
+          esac
+          go test -count=1 -json ./internal/update ./internal/local "${pkgs[@]}" > tests.json || { python tools/pipeline.py tests --out results.md; exit 1; }
+          python tools/pipeline.py tests --out results.md
+          go vet "${pkgs[@]}"
+          go build -o "$RUNNER_TEMP/probe.exe" "./cmd/$PRODUCT"
+          if [[ "$PRODUCT" == starafter ]]; then
+            export HOME="$RUNNER_TEMP/isolated" USERPROFILE="$RUNNER_TEMP/isolated"
+            mkdir -p "$HOME"
+            "$RUNNER_TEMP/probe.exe" install --agents all
+            "$RUNNER_TEMP/probe.exe" doctor --dry-run --json
+          else
+            "$RUNNER_TEMP/probe.exe" --version
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+              xvfb-run -a "$RUNNER_TEMP/probe.exe" --gui --smoke
+            else
+              "$RUNNER_TEMP/probe.exe" --gui --smoke
+            fi
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-${{ inputs.product }}-${{ matrix.os }}
+          path: results.md
+          retention-days: 14
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: signed-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - name: Recheck approved inputs
+        run: |
+          python tools/pipeline.py gate
+          python tools/pipeline.py notes --out "$RUNNER_TEMP/notes.md"
+          go build -o "$RUNNER_TEMP/build-release" ./tools/release
+          go build -o "$RUNNER_TEMP/verify" ./tools/verify
+      - name: Sign archives
+        env:
+          STARAFTER_SIGNING_SEED: ${{ secrets[inputs.slot == 'A' && 'STARAFTER_SIGNING_SEED' || 'STARAFTER_SIGNING_SEED_B'] }}
+          STARAFTER_TSA_URL: ${{ vars.STARAFTER_TSA_URL }}
+          CATALOGS: ${{ vars.STARAFTER_CATALOGS }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$CATALOGS" ]]; then
+            mkdir "$RUNNER_TEMP/catalogs"
+            python tools/catalogs.py "$RUNNER_TEMP/catalogs"
+            args=(-catalog "$RUNNER_TEMP/catalogs")
+          fi
+          "$RUNNER_TEMP/build-release" -sign -platform "$PLATFORM" -product "$PRODUCT" -version "$GITHUB_REF_NAME" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-${{ inputs.product }}-${{ inputs.platform }}
+          path: dist/history-*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify, upload and compare remote artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python tools/pipeline.py gate
+          python tools/publish.py
+          python tools/status.py
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: review-${{ inputs.product }}-${{ inputs.platform }}
+          path: dist/review-*.json
+          if-no-files-found: ignore
+          retention-days: 14

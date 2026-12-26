@@ -2,7 +2,7 @@
 
 *让每一次成功部署，都成为对开源的支持。*
 
-[English](README.md) · 简体中文 · [下载 v0.1.2](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.2) · [给 AI 的安装说明](INSTALL.md) · [MIT 许可证](LICENSE)
+[English](README.md) · 简体中文 · [下载 v0.1.3](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.3) · [给 AI 的安装说明](INSTALL.md) · [MIT 许可证](LICENSE)
 
 AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是否要给它点个 Star。支持 Codex、DeepSeek Harness、Antigravity、Claude Code 等 Agent。程序在本机运行，无需自建服务器，没有遥测。
 
@@ -14,12 +14,17 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 
 你可以在原始指令中明确要求 Star，也可以等项目装好后再决定。Codex 在对话中询问，其他客户端也可以用 MCP 表单。没有明确同意就不会执行。Star 操作失败不会改变部署结果。
 
-## v0.1.2 更新
+## v0.1.3 更新
 
-- 单独发送 GitHub 链接或 `owner/repo` 时，Agent 会结合上下文判断。只看代码、询问安装方法或明确要求不要安装时，不会询问 Star。
-- 安装 Fork 后，可在当前仓库和经核实的上游原始仓库之间二选一。说“给它点 Star”仍会询问，明确说“给 bob/tool 点 Star”才会直接选择该项目。
-- 仓库改名或迁移后，即使先前明确要求了 Star，也要核实新旧地址并重新确认。
-- Claude Code 自定义配置改用 `CLAUDE_CONFIG_DIR/.claude.json`。升级前可用 `install --agents claude --dry-run` 预览。只自动迁移本工具登记且未经修改的旧配置，遇到冲突会停止。
+Hook 会过滤中英文引用、部署报告和否定指令，分开处理多段请求，再由 Agent 结合上下文判断。更新通过自检后保留一份回滚程序。用 `starafter cleanup --dry-run` 预览冗余版本，占用中的文件暂缓处理，来源不明的备份逐份征求同意。
+
+修复 Windows 下 Gemini CLI 的 Hook 调用。安装时自检，DSH 自动合并兼容的配置。运行 `starafter` 打开菜单，用 `doctor --json` 获取离线诊断。加密备份、修复和签名升级详见[管理手册](docs/management.md)与[密钥指南](docs/signing.md)。
+
+[按平台下载](DOWNLOADS.md) · [维护者手册](docs/maintainer.zh-CN.md)
+
+默认只安装 StarAfter。密钥管理工具和发布助手供维护者独立下载。两款工具的可选桌面界面需要本机 Python 3 和 Tk。
+
+密钥管理工具新增可选的单 U 盘模式，必须完成独立恢复演练。唯一的 U 盘损坏或遗失可能导致根密钥永久丢失。详见[备份方式](docs/maintainer.zh-CN.md)。
 
 ## 让 AI 帮你安装
 
@@ -30,9 +35,17 @@ AI 成功安装或部署一个公开 GitHub 项目后，StarAfter 会问你是�
 按照 INSTALL.md 操作，先预览配置改动，安装后用离线演示验证。
 ```
 
-自己安装可以[下载 v0.1.2 安装包](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.2/StarAfter-v0.1.2-full.zip)。解压后即可[一条命令安装](#一条命令安装)，无需 Go。安装包包含 Windows 和 Linux 的 x64 与 ARM64 版本，WSL 使用 Linux 版。
+[v0.1.3 ZIP](https://github.com/sadalsuud233/StarAfter/releases/tag/v0.1.3) · 每个平台独立提供 x64 和 ARM64 版本，WSL 使用 Linux 版。
 
-**macOS** 仍待实机测试，暂缓发布。本次提供 Windows、Linux 和 WSL 版本。
+<!-- availability -->
+
+| 程序 | Windows | Linux / WSL | macOS |
+| --- | --- | --- | --- |
+| StarAfter | 待发布 | 待发布 | 待发布 |
+| Key Manager | 待发布 | 待发布 | 待发布 |
+| Release Assistant | 待发布 | 待发布 | 待发布 |
+
+<!-- /availability -->
 
 ## 先离线试一下
 
@@ -52,8 +65,8 @@ Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢�
 | Windows x64 完整包 | `.\dist\starafter-windows-amd64.exe install` |
 | Windows ARM64 完整包 | `.\dist\starafter-windows-arm64.exe install` |
 | Windows PowerShell 脚本 | `.\install.ps1` |
-| Linux、WSL | `sh ./install.sh` |
-| 已安装 Go 1.26 或更高版本的源码环境 | `go run ./cmd/starafter install` |
+| Linux, WSL, macOS | `sh ./install.sh` |
+| 已安装 Go 1.27 或更高版本的源码环境 | `go run ./cmd/starafter install` |
 
 脚本优先使用完整包里的程序并核验 SHA-256。如果克隆了仓库或下载了 GitHub 源码 ZIP，脚本会在有 Go 时本地编译，没有 Go 时下载并核验对应版本的程序。如果 Windows 限制脚本执行，直接运行对应的 EXE 即可。单独下载的可执行文件也能独立运行 `install`。
 
@@ -69,7 +82,7 @@ Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢�
 
 | Agent | 默认接入方式 |
 | --- | --- |
-| DeepSeek Harness（dsh） | 用户级 Skill 调用 CLI，可选导入 MCP 示例 |
+| DeepSeek Harness（dsh） | Skill，兼容配置自动接入 MCP |
 | Antigravity | Skill、PreInvocation Hook、MCP |
 | Codex | Skill、UserPromptSubmit Hook、MCP |
 | Claude Code | Skill、UserPromptSubmit Hook、MCP |
@@ -93,7 +106,7 @@ Linux 和 WSL 请使用对应的 Linux 程序。解压后如果执行权限丢�
 在 Linux 或 WSL 使用 `~/.starafter/bin/starafter status` 等命令。
 
 - 优先复用本机 `gh` 当前登录的 github.com 账号。已有登录时直接运行 `status` 即可。不会把 CI 的 `GH_TOKEN` 或 `GITHUB_TOKEN` 当成个人账号。
-- 如果还没有登录，可执行 `gh auth login --web` 在浏览器中授权。v0.1.2 未预置应用 ID，没有 `gh` 时需用自己的 GitHub App 运行 `starafter login --client-id <客户端ID>`。申请权限和配置方式见[浏览器登录说明](docs/integrations.md#device-login)。
+- 如果还没有登录，可执行 `gh auth login --web` 在浏览器中授权。v0.1.3 未预置应用 ID，没有 `gh` 时需用自己的 GitHub App 运行 `starafter login --client-id <客户端ID>`。申请权限和配置方式见[浏览器登录说明](docs/integrations.md#device-login)。
 - 同一系统用户下的各 Agent 共享账号偏好。选择「此账号不再提醒」后一直生效，直到执行 `reminders on`。这项设置只控制主动询问，之后对单个仓库发出的明确 Star 指令仍然有效。
 - `logout` 只删除 StarAfter 保存的本地凭据。`uninstall` 清除接入配置，保留偏好与凭据。在 Windows 从已安装程序自身执行卸载时，程序文件会保留。可退出后手动删除或从完整包运行卸载。
 - 跟随对话语言和系统区域设置，也可以设置 `STARAFTER_LANG=zh` 或 `en`。

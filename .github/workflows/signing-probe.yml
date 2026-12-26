@@ -1,0 +1,42 @@
+name: Verify staged publisher key
+run-name: Signing probe ${{ inputs.slot }} ${{ inputs.nonce }}
+on:
+  workflow_dispatch:
+    inputs:
+      slot: {type: choice, options: [A, B], required: true}
+      commit: {type: string, required: true}
+      nonce: {type: string, required: true}
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.repository == 'sadalsuud233/StarAfter' && github.ref_type == 'tag' && inputs.commit == github.sha && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: signed-release
+    outputs:
+      proof: ${{ steps.probe.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - env:
+          NONCE: ${{ inputs.nonce }}
+        run: |
+          [[ "$NONCE" =~ ^[a-f0-9]{64}$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          go run ./tools/release -check -version "$GITHUB_REF_NAME"
+          go build -o "$RUNNER_TEMP/probe" ./tools/verify
+      - id: probe
+        env:
+          NONCE: ${{ inputs.nonce }}
+          STARAFTER_SIGNING_SEED: ${{ secrets[inputs.slot == 'A' && 'STARAFTER_SIGNING_SEED' || 'STARAFTER_SIGNING_SEED_B'] }}
+        run: |
+          sig=$("$RUNNER_TEMP/probe" -challenge "$NONCE" -version "$GITHUB_REF_NAME")
+          printf 'proof=%s\n' "$sig" >> "$GITHUB_OUTPUT"
+  record:
+    needs: sign
+    runs-on: ubuntu-latest
+    name: Proof ${{ needs.sign.outputs.proof }}
+    steps:
+      - run: echo 'Public challenge signed'
