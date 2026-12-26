@@ -43,7 +43,7 @@ Hook 会过滤中英文引用、部署报告和否定指令，分开处理多段
 | --- | --- | --- | --- |
 | StarAfter | 待发布 | 待发布 | 待发布 |
 | Key Manager | 待发布 | [ZIP ✓](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-key-manager-v0.1.3-linux.zip) · [SIG](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-key-manager-v0.1.3-linux.zip.sig.json) · [SHA](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/SHA256SUMS-key-manager-linux) | 待发布 |
-| Release Assistant | 待发布 | 待发布 | 待发布 |
+| Release Assistant | [ZIP ✓](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-release-assistant-v0.1.3-windows.zip) · [SIG](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/StarAfter-release-assistant-v0.1.3-windows.zip.sig.json) · [SHA](https://github.com/sadalsuud233/StarAfter/releases/download/v0.1.3/SHA256SUMS-release-assistant-windows) | 待发布 | 待发布 |
 
 <!-- /availability -->
 
